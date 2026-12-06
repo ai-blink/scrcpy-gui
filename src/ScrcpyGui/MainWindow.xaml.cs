@@ -859,9 +859,15 @@ public partial class MainWindow : Window
             pair.IsEnabled = true;
             if (result.ExitCode == 0 && !Regex.IsMatch(result.Output, "cannot|failed|refused", RegexOptions.IgnoreCase))
             {
+                var pairedEndpoint = endpoint.Text.Trim();
                 dialog.Close();
+                SetStatus("페어링했습니다 — 폰이 붙기를 기다립니다…");
+                var viaScan = false;
+                if (!await WaitForDeviceAsync(8)) viaScan = await ConnectByPortScanAsync(pairedEndpoint);
                 await RefreshDevicesAsync();
-                MessageBox.Show(this, "페어링했습니다. 목록에 기기가 보이면 실행을 누르세요.", "무선 페어링", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, viaScan
+                    ? "페어링했습니다. 폰이 자동 검색(mDNS)에 나타나지 않아 열린 포트를 찾아 직접 연결했습니다."
+                    : "페어링했습니다. 목록에 기기가 보이면 실행을 누르세요.", "무선 페어링", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else
             {
@@ -1322,6 +1328,34 @@ public partial class MainWindow : Window
         catch (Exception exception) { return new CommandResult(-1, exception.Message); }
     }
 
+    // 페어링은 됐는데 PC가 폰의 mDNS 광고를 못 받는 경우(2026-12-06 실측: adb mdns services가 계속 비어 있고 연결 포트 35185는 열려 있음)의 대비책.
+    // 무선 디버깅 포트는 30000~50000 중 하나이므로 폰 IP만 스캔해, 페어링 포트를 뺀 열린 포트에 adb connect를 시도한다.
+    private async Task<bool> ConnectByPortScanAsync(string pairedEndpoint)
+    {
+        var parts = pairedEndpoint.Split(':');
+        if (parts.Length != 2 || !int.TryParse(parts[1], out var pairingPort)) return false;
+        var host = parts[0];
+        SetStatus($"폰이 자동 검색에 안 잡혀 {host}의 연결 포트를 찾습니다…");
+        var open = new System.Collections.Concurrent.ConcurrentBag<int>();
+        await Parallel.ForEachAsync(Enumerable.Range(30000, 20001), new ParallelOptions { MaxDegreeOfParallelism = 200 }, async (port, _) =>
+        {
+            if (port == pairingPort) return;
+            try
+            {
+                using var client = new TcpClient();
+                await client.ConnectAsync(host, port).WaitAsync(TimeSpan.FromMilliseconds(400));
+                if (client.Connected) open.Add(port);
+            }
+            catch { }
+        });
+        foreach (var port in open.OrderBy(p => p))
+        {
+            var result = await RunAdbAsync(["connect", $"{host}:{port}"]);
+            if (result.Output.Contains("connected to", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
     private static async Task<bool> TcpOpenAsync(string host, int port)
     {
         try
@@ -1421,7 +1455,7 @@ public partial class MainWindow : Window
         new("소리", "no-audio", "소리 끄기", OptionKind.Check, "--no-audio"),
         new("소리", "audio-codec", "오디오 코덱", OptionKind.Combo, "--audio-codec={0}", DefaultChoice, Items: [DefaultChoice, "opus", "aac", "flac", "raw"]),
         new("소리", "audio-bit-rate", "소리 비트레이트", OptionKind.Text, "--audio-bit-rate={0}", Hint: "예: 128K"),
-        new("소리", "audio-source", "소리 원본", OptionKind.Combo, "--audio-source={0}", DefaultChoice, Items: [DefaultChoice, "output", "playback", "mic"]),
+        new("소리", "audio-source", "소리 원본", OptionKind.Combo, "--audio-source={0}", DefaultChoice, Items: [DefaultChoice, "output", "playback", "mic", "voice-call-downlink"], Hint: "voice-call-downlink = 일반 전화 상대 목소리를 PC로 듣기(통화 중이 아니면 조용함, 폰 미디어 소리는 안 옴)"),
         new("소리", "audio-dup", "폰에서도 같이 재생", OptionKind.Check, "--audio-dup"),
         new("소리", "client-audio-source", "PC 마이크 → 폰", OptionKind.EditableCombo, "--client-audio-source={0}", DefaultChoice, Items: [DefaultChoice], Hint: "고른 PC 녹음 장치 소리를 폰 마이크 대신 넣습니다. Android 13 이상, 수정판 scrcpy(C:\\app\\scrcpy-mic*)로 실행합니다."),
         new("녹화", "record", "녹화 파일", OptionKind.Text, "--record={0}", Hint: "예: C:\\rec\\phone.mp4"),
