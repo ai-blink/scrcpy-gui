@@ -5,7 +5,7 @@ scrcpy는 옵션이 100개가 넘는데 전부 명령줄로 넣어야 해서, �
 
 scrcpy 자체를 대체하지 않습니다. **실행 옵션·연결 상태를 관리하고, 미러링 창 밖의 조작 버튼을 제공**합니다.
 
-> 최신 릴리스: [**v0.5.0**](https://github.com/ai-blink/scrcpy-gui/releases/tag/v0.5.0) · 2026-11-11 · Blink Link Android **0.3.2** 동봉. 변경 이력은 [CHANGELOG.md](CHANGELOG.md)를 참고하세요.
+> 최신 릴리스: [**v0.5.4**](https://github.com/ai-blink/scrcpy-gui/releases/tag/v0.5.4) · 2026-12-08 · Blink Link Android **0.5.0** 동봉. 변경 이력은 [CHANGELOG.md](CHANGELOG.md)를 참고하세요.
 
 ![scrcpy 설정 GUI — 일반 옵션과 접힌 명령어 영역](assets/scrcpy-gui-ui-refresh.png)
 
@@ -14,13 +14,13 @@ scrcpy 자체를 대체하지 않습니다. **실행 옵션·연결 상태를 �
 
 ## 로컬 매크로 UX 개선판
 
-현재 작업공간의 PC0.5.1 / Android0.5.0은 휴대폰 알림을 Windows 팝업으로 받아 해당 화면을 PC 앱 창으로 여는 기능과, 앱 목록·시각·Wi-Fi 선택, 대기/음량/진동 조절기, 예제 시작과 고정 저장 버튼을 제공합니다. [변경·검사](android/MACRO-UX-0.4.0.md)를 참조하세요. 아래 공개 v0.5.0 다운로드는 이전 Android0.3.2를 포함합니다.
+PC0.5.4 / Android0.5.0은 휴대폰 알림을 Windows 팝업으로 받아 해당 화면을 PC 앱 창으로 여는 기능과, 앱 목록·시각·Wi-Fi 선택, 대기/음량/진동 조절기, 예제 시작과 고정 저장 버튼을 제공합니다. [변경·검사](android/MACRO-UX-0.4.0.md)를 참조하세요.
 
 ## 다운로드
 
-- [Windows 통합 ZIP](https://github.com/ai-blink/scrcpy-gui/releases/download/v0.5.0/ScrcpyGui-v0.5.0-win-x64.zip): 실행 파일·PC/Android HTML 설명서·APK를 함께 제공합니다. 압축을 풀고 `ScrcpyGui.exe`를 실행하세요.
-- [PC 실행 파일만](https://github.com/ai-blink/scrcpy-gui/releases/download/v0.5.0/ScrcpyGui.exe): .NET 런타임과 Blink Link APK를 포함합니다.
-- [Android APK](https://github.com/ai-blink/scrcpy-gui/releases/download/v0.5.0/BlinkLink-0.3.2-debug.apk): 직접 설치가 필요한 경우 사용할 수 있습니다. 일반 사용자는 PC의 Blink Link 설정 버튼으로 준비하면 됩니다.
+- [Windows 통합 ZIP](https://github.com/ai-blink/scrcpy-gui/releases/download/v0.5.4/ScrcpyGui-v0.5.4-win-x64.zip): 실행 파일·PC/Android HTML 설명서·APK를 함께 제공합니다. 압축을 풀고 `ScrcpyGui.exe`를 실행하세요.
+- [PC 실행 파일만](https://github.com/ai-blink/scrcpy-gui/releases/download/v0.5.4/ScrcpyGui.exe): .NET 런타임과 Blink Link APK를 포함합니다.
+- [Android APK](https://github.com/ai-blink/scrcpy-gui/releases/download/v0.5.4/BlinkLink-0.5.0-debug.apk): 직접 설치가 필요한 경우 사용할 수 있습니다. 일반 사용자는 PC의 Blink Link 설정 버튼으로 준비하면 됩니다.
 - [PC HTML 설명서](scrcpy-install-guide.html) · [Android HTML 설명서](android/manual.html).
 
 scrcpy와 adb 자체는 포함하지 않습니다. [scrcpy 공식 Windows 배포본](https://github.com/Genymobile/scrcpy/releases/latest)을 별도로 준비한 뒤 PC 앱의 설정에서 실행 파일을 지정하세요. SHA-256 목록은 릴리스의 `SHA256SUMS.txt`로 제공합니다.
