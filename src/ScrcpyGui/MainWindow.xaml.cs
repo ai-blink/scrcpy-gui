@@ -1025,6 +1025,7 @@ public partial class MainWindow : Window
         if (!IsLoaded || _updating) return;
         try { CommandPreviewBox.Text = "scrcpy " + string.Join(' ', BuildArguments().Select(Quote)); }
         catch (FormatException ex) { CommandPreviewBox.Text = ex.Message; }
+        UpdateMicToggle();
     }
 
     private List<string> BuildArguments()
@@ -1105,6 +1106,8 @@ public partial class MainWindow : Window
             foreach (var argument in arguments) start.ArgumentList.Add(argument);
             var process = Process.Start(start) ?? throw new InvalidOperationException("프로세스를 시작하지 못했습니다.");
             _sessionProcess = process;
+            _sessionUsesMic = useMicBuild;
+            UpdateMicToggle();
             started = true;
             SessionStatusText.Text = "시작 중 · 미러링 창을 확인하고 있습니다…";
             SessionStatusText.Foreground = Brushes.LightSteelBlue;

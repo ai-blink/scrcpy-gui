@@ -1,0 +1,242 @@
+diff --git a/server/src/main/java/com/genymobile/scrcpy/AudioInjector.java b/server/src/main/java/com/genymobile/scrcpy/AudioInjector.java
+index d30c8500..ae42f89e 100644
+--- a/server/src/main/java/com/genymobile/scrcpy/AudioInjector.java
++++ b/server/src/main/java/com/genymobile/scrcpy/AudioInjector.java
+@@ -183,6 +183,7 @@ public final class AudioInjector {
+             throw e;
+         }
+ 
++        CallUplinkInjector callUplink = new CallUplinkInjector(audioManager);
+         Thread thread = new Thread(() -> {
+             byte[] audioBuffer = new byte[4096];
+             try {
+@@ -198,11 +199,13 @@ public final class AudioInjector {
+                     if (written != bytesRead) {
+                         Ln.w("Client audio short write: " + written + "/" + bytesRead + " bytes");
+                     }
++                    callUplink.write(audioBuffer, bytesRead);
+                 }
+             } catch (Exception e) {
+                 Ln.e("Audio injection error", e);
+                 onFailure.run();
+             } finally {
++                callUplink.close();
+                 try {
+                     audioTrack.stop();
+                 } catch (Exception e) {
+diff --git a/server/src/main/java/com/genymobile/scrcpy/CallUplinkInjector.java b/server/src/main/java/com/genymobile/scrcpy/CallUplinkInjector.java
+new file mode 100644
+index 00000000..4ed822c0
+--- /dev/null
++++ b/server/src/main/java/com/genymobile/scrcpy/CallUplinkInjector.java
+@@ -0,0 +1,210 @@
++package com.genymobile.scrcpy;
++
++import com.genymobile.scrcpy.util.Ln;
++
++import android.media.AudioFormat;
++import android.media.AudioManager;
++import android.media.AudioTrack;
++import android.os.SystemClock;
++
++import java.lang.reflect.Method;
++
++/**
++ * Also send the client audio to the uplink of a cellular (PSTN) call.
++ * <p>
++ * The microphone AudioPolicy injection does not reach the modem uplink. During a PSTN call (audio mode IN_CALL), open the system
++ * call uplink injection track ({@code AudioManager.getCallUplinkInjectionAudioTrack}, Android 13+, requires CALL_AUDIO_INTERCEPTION
++ * which the shell has) and write the same PCM to it. The HAL mixes it with the phone microphone; muting the call in the dialer mutes
++ * only the microphone. VoIP calls (IN_COMMUNICATION) are already covered by the VOICE_COMMUNICATION capture rule, so they are skipped.
++ * <p>
++ * The system track has a tiny buffer (40 ms measured), so writing the bursty network audio to it directly underran about 6% of the
++ * time and the call sounded choppy. The PCM is therefore queued in a jitter buffer and a dedicated thread feeds the track with
++ * blocking writes, after a prefill, dropping the oldest audio if the delay grows too large.
++ * <p>
++ * Failures are logged and never affect the microphone injection.
++ */
++final class CallUplinkInjector {
++
++    private static final long MODE_CHECK_INTERVAL_MS = 250;
++    private static final long RETRY_DELAY_MS = 2000;
++
++    private static final int BYTES_PER_MS = 48 * 2 * 2; // 48 kHz, stereo, 16-bit
++    private static final int PREFILL_BYTES = 120 * BYTES_PER_MS;
++    private static final int MAX_DELAY_BYTES = 400 * BYTES_PER_MS;
++    private static final int CHUNK_BYTES = 20 * BYTES_PER_MS;
++
++    private final AudioManager audioManager;
++    private final AudioFormat format = new AudioFormat.Builder()
++            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
++            .setSampleRate(48000)
++            .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
++            .build();
++
++    // Jitter buffer (ring), guarded by "ring"
++    private final byte[] ring = new byte[MAX_DELAY_BYTES + CHUNK_BYTES * 4];
++    private int head; // read position
++    private int size;
++
++    private final Thread thread;
++    private volatile boolean running = true;
++
++    // Owned by the feeder thread
++    private AudioTrack track;
++    private long nextOpenAttempt;
++    private volatile boolean inCall;
++
++    CallUplinkInjector(AudioManager audioManager) {
++        this.audioManager = audioManager;
++        thread = new Thread(this::run, "call-uplink");
++        thread.setDaemon(true);
++        thread.start();
++    }
++
++    /** Called from the microphone injection thread: never blocks. */
++    void write(byte[] buffer, int length) {
++        if (!inCall) {
++            return;
++        }
++        synchronized (ring) {
++            int overflow = size + length - MAX_DELAY_BYTES;
++            if (overflow > 0) {
++                // Keep the delay bounded: drop the oldest audio (frame aligned)
++                overflow = Math.min(size, (overflow + 3) & ~3);
++                head = (head + overflow) % ring.length;
++                size -= overflow;
++            }
++            int tail = (head + size) % ring.length;
++            int first = Math.min(length, ring.length - tail);
++            System.arraycopy(buffer, 0, ring, tail, first);
++            System.arraycopy(buffer, first, ring, 0, length - first);
++            size += length;
++            ring.notifyAll();
++        }
++    }
++
++    private int take(byte[] out, boolean waitPrefill) throws InterruptedException {
++        synchronized (ring) {
++            long deadline = SystemClock.uptimeMillis() + MODE_CHECK_INTERVAL_MS;
++            int need = waitPrefill ? PREFILL_BYTES : 1;
++            while (size < need) {
++                long remaining = deadline - SystemClock.uptimeMillis();
++                if (remaining <= 0 || !running) {
++                    return 0;
++                }
++                ring.wait(remaining);
++            }
++            int n = Math.min(size, out.length) & ~3;
++            int first = Math.min(n, ring.length - head);
++            System.arraycopy(ring, head, out, 0, first);
++            System.arraycopy(ring, 0, out, first, n - first);
++            head = (head + n) % ring.length;
++            size -= n;
++            return n;
++        }
++    }
++
++    private void clear() {
++        synchronized (ring) {
++            head = 0;
++            size = 0;
++        }
++    }
++
++    private void run() {
++        byte[] chunk = new byte[CHUNK_BYTES];
++        long nextModeCheck = 0;
++        boolean priming = true;
++        while (running) {
++            try {
++                long now = SystemClock.uptimeMillis();
++                if (now >= nextModeCheck) {
++                    nextModeCheck = now + MODE_CHECK_INTERVAL_MS;
++                    boolean call = audioManager.getMode() == AudioManager.MODE_IN_CALL;
++                    if (call != inCall) {
++                        inCall = call;
++                        if (!call) {
++                            closeTrack();
++                            clear();
++                        }
++                        Ln.i(call ? "Cellular call detected: client audio also goes to the call uplink" : "Cellular call ended");
++                    }
++                    if (inCall && track == null && now >= nextOpenAttempt) {
++                        open(now);
++                        priming = true;
++                    }
++                }
++
++                if (track == null) {
++                    clear();
++                    Thread.sleep(MODE_CHECK_INTERVAL_MS);
++                    continue;
++                }
++
++                int n = take(chunk, priming);
++                if (n == 0) {
++                    // Starved (or waiting for the prefill): build up the buffer again before resuming
++                    priming = true;
++                    continue;
++                }
++                priming = false;
++                int written = track.write(chunk, 0, n); // blocking: paced by the call uplink
++                if (written < 0) {
++                    Ln.w("Call uplink write failed with status " + written + ", reopening");
++                    closeTrack();
++                    nextOpenAttempt = SystemClock.uptimeMillis() + RETRY_DELAY_MS;
++                }
++            } catch (InterruptedException e) {
++                break;
++            } catch (Exception e) {
++                // Never let the call uplink stop the microphone injection
++                Ln.w("Call uplink injection error", e);
++                closeTrack();
++                nextOpenAttempt = SystemClock.uptimeMillis() + RETRY_DELAY_MS;
++            }
++        }
++        closeTrack();
++    }
++
++    private void open(long now) {
++        try {
++            Method method = AudioManager.class.getMethod("getCallUplinkInjectionAudioTrack", AudioFormat.class);
++            AudioTrack t = (AudioTrack) method.invoke(audioManager, format);
++            if (t == null) {
++                throw new IllegalStateException("null track");
++            }
++            int capacity = t.getBufferCapacityInFrames();
++            t.setBufferSizeInFrames(capacity);
++            clear();
++            t.play();
++            track = t;
++            Ln.i("Call uplink injection started (track buffer " + capacity / 48 + " ms)");
++        } catch (Exception e) {
++            Throwable cause = e.getCause() != null ? e.getCause() : e;
++            Ln.w("Could not open call uplink injection: " + cause);
++            nextOpenAttempt = now + RETRY_DELAY_MS;
++        }
++    }
++
++    private void closeTrack() {
++        if (track != null) {
++            try {
++                track.stop();
++            } catch (Exception e) {
++                // The track may already be invalidated by the audio mode change
++            }
++            track.release();
++            track = null;
++            Ln.i("Call uplink injection stopped");
++        }
++    }
++
++    void close() {
++        running = false;
++        thread.interrupt();
++        try {
++            thread.join(1000);
++        } catch (InterruptedException e) {
++            Thread.currentThread().interrupt();
++        }
++    }
++}

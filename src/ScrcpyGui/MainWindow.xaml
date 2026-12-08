@@ -263,6 +263,12 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <DockPanel LastChildFill="True">
           <Button x:Name="RunButton" DockPanel.Dock="Right" Content="새 창 실행" Foreground="#0D0D0E" Background="{StaticResource Accent}" Padding="14,5" Click="RunButton_OnClick" Margin="8,0,0,0" ToolTip="현재 설정으로 미러링과 보조 패널을 함께 실행합니다." />
+          <Button x:Name="MicToggleButton" DockPanel.Dock="Right" Padding="12,5" Margin="8,0,0,0" Click="MicToggleButton_OnClick" AutomationProperties.Name="PC 마이크를 폰으로 보내기 켜기 끄기">
+            <StackPanel Orientation="Horizontal">
+              <Ellipse x:Name="MicToggleDot" Width="10" Height="10" VerticalAlignment="Center" Margin="0,0,8,0" />
+              <TextBlock x:Name="MicToggleText" Text="마이크 꺼짐" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <WrapPanel VerticalAlignment="Center">
             <TextBlock Text="프리셋" Foreground="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,8,0" />
             <ComboBox x:Name="PresetBox" Width="150" MinHeight="44" IsEditable="True" SelectionChanged="PresetBox_OnSelectionChanged" ToolTip="프리셋 선택 또는 저장할 이름 입력" />

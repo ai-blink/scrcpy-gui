@@ -74,6 +74,18 @@ B1 목소리는 음성인식 권장(말할 때 평균 약 -20dBFS)보다 15~20dB
 
 코드: `src/ScrcpyGui/MainWindow.ClientAudio.cs`, `src/ScrcpyGui/MainWindow.xaml.cs`(옵션 정의·시작 시 목록·실행 파일 선택).
 
+### 3.1 일반 전화와 켜기/끄기 버튼 (2026-11-29 ~ 12-08)
+
+- **통화 송신 주입**: `scripts/pc-mic/patches/call-uplink.patch`(서버 `CallUplinkInjector`). 오디오 모드가 IN_CALL이면 `AudioManager.getCallUplinkInjectionAudioTrack`(@SystemApi, 셸에 CALL_AUDIO_INTERCEPTION 있음)을 열어 마이크 주입과 같은 PCM을 쓴다. 폰에서 이 트랙이 `AUDIO_DEVICE_OUT_TELEPHONY_TX` 출력에 붙는 것을 `dumpsys media.audio_flinger`로 확인했다.
+- **통화 수신 듣기**: **소리 원본**에 `voice-call-downlink` 추가.
+- **실통화 결과(2026-11-29)**
+  - 처음엔 상대에게 무음 → 원인은 Voicemeeter Stereo Input 1 Mute(B1이 완전한 0). 풀자 통화 송신 신호가 -92dB → -20dB로 올라감.
+  - 상대가 "자기 목소리가 두 번 들림" → PC 스피커로 들은 상대 목소리가 Zen Q 마이크로 다시 들어감(폰의 에코 제거는 PC 스피커 소리를 모른다). 헤드폰 필요.
+  - 상대가 "스피커폰보다 알아듣기 어렵다" → 시스템 트랙 버퍼가 40ms라 무선으로 오는 소리가 늦으면 끊겼다(52초 중 3.4초 언더런, 6%). 120ms 미리 채우는 지터 버퍼 + 전용 스레드 블로킹 쓰기(지연 400ms 상한)로 고쳐 배포. **고친 뒤 실통화 재시험은 아직 안 함.**
+  - 남은 후보: 과한 압축(Antelope FET + Vocal Rider + L4), 폰이 통화 배경음 경로를 낮은 품질로 섞을 가능성(미확인).
+- **켜기/끄기 버튼**: 하단 실행 버튼 옆 **마이크 켜짐/꺼짐**(초록 점/회색). 켜면 마지막 장치(`last-mic-device.txt`)를 다시 고르고, 실행 중 세션과 설정이 다르면 "다시 실행해야 적용"을 보인다. 실행 중 상태 줄에 "PC 마이크 → 폰 켜짐".
+- 측정 방법(다음 작업자용): 통화 중 `dumpsys media.audio_flinger`의 `AudioOut_*`(TELEPHONY_TX) 스레드에서 uid 2000 트랙의 `Underruns`와 `Signal power history`를 본다. Voicemeeter 레벨은 `VoicemeeterRemote64.dll`의 `VBVMR_GetLevel`로 읽는다.
+
 ## 4. 상세 계획
 
 ### 단계 1 — 실사용 확인 (사용자, 다음 세션 시작 전)
@@ -93,7 +105,7 @@ B1 목소리는 음성인식 권장(말할 때 평균 약 -20dBFS)보다 15~20dB
 | 작업 | 내용 |
 |---|---|
 | 장치 이름 | 목록에 `audio=` 접두어 없이 이름만 보이게 하고, 실제 인자에는 붙인다 |
-| 상태 표시 | 실행 중 "PC 마이크 → 폰 전달 중" 표시. 폰이 주입을 거부하면(scrcpy가 클라이언트 오디오만 끄고 계속 실행) 로그 문구를 잡아 상태 줄에 알린다 |
+| 상태 표시 | (켜짐/꺼짐 버튼과 실행 중 상태 문구는 3.1에서 넣음) 남은 것: 폰이 주입을 거부하면(scrcpy가 클라이언트 오디오만 끄고 계속 실행) 로그 문구를 잡아 상태 줄에 알린다 |
 | 버전 확인 | Android 13 미만이면 칸을 끄고 이유를 보인다 |
 | 수정판 배포 | 수정판을 데이터 폴더 `scrcpy-mic\`로 함께 배포할지 결정(배포 크기·라이선스 표기·업데이트 방법) |
 | 음량 | 받아쓰기 창 또는 GUI에 실시간 dB 막대(목표 구간 표시) — 사용자 원하면 |

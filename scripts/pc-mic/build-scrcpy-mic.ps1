@@ -1,6 +1,7 @@
 ﻿# PC 마이크 → 폰 주입(scrcpy PR #7004) 수정판 scrcpy를 빌드해 C:\app\scrcpy-mic-test 에 둔다.
 # PC 쪽 scrcpy.exe = WSL Ubuntu-24.04 에서 공식 release/build_windows.sh 64 로 크로스 빌드
 # 폰 쪽 scrcpy-server = Windows 에서 저장소 work\android-lab 의 JDK 17 + Android SDK 36 으로 gradle 빌드
+# 폰 쪽에는 patches\call-uplink.patch(일반 전화 통화 송신에도 같은 소리를 넣음)를 덧붙인다.
 # 시험용 wav 파일을 넣을 수 있게 FFmpeg에 wav 읽기(--enable-demuxer=wav)를 켠다. 실제 마이크(DirectShow) 경로와는 무관하다.
 param(
     [string]$Distro = 'Ubuntu-24.04',
@@ -36,6 +37,13 @@ if (-not (Test-Path $serverSrc)) {
 }
 git -C $serverSrc fetch -q origin pull/7004/head:pr7004
 git -C $serverSrc checkout -q pr7004
+# 일반 전화 송신 주입(CallUplinkInjector) — 이미 적용돼 있으면 건너뛴다.
+$patch = Join-Path $PSScriptRoot 'patches\call-uplink.patch'
+git -C $serverSrc apply --check -R $patch 2>$null
+if ($LASTEXITCODE -ne 0) {
+    git -C $serverSrc apply $patch
+    if ($LASTEXITCODE -ne 0) { throw "call-uplink.patch 적용 실패" }
+}
 $env:JAVA_HOME = Join-Path $repo 'work\android-lab\jdk'
 $env:ANDROID_HOME = Join-Path $repo 'work\android-lab\sdk'
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
