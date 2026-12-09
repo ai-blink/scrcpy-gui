@@ -571,7 +571,8 @@ public partial class MainWindow : Window
         var deadline = DateTime.UtcNow.AddSeconds(seconds);
         var restartAt = DateTime.UtcNow.AddSeconds(15);
         var restarted = false;
-        var nextScanAt = restartAt.AddSeconds(15);
+        var nextScanAt = DateTime.UtcNow.AddSeconds(3);
+        LogConnect("시작 대기 시작 — 폰이 안 붙으면 3초 뒤 첫 포트 스캔");
         var countdown = true;
         while (!HasOnlineDevice())
         {
@@ -600,7 +601,7 @@ public partial class MainWindow : Window
                         await RunAdbAsync(["start-server"], _lifetime.Token, TimeSpan.FromSeconds(20));
                         SetStatus("연결된 기기 없음 — 폰이 붙으면 자동으로 표시합니다(기기 찾기를 눌러도 됩니다).");
                     }
-                    else if (restarted && DateTime.UtcNow >= nextScanAt && devices.Count == 0 && _sessionProcess is not { HasExited: false })
+                    else if (DateTime.UtcNow >= nextScanAt && _sessionProcess is not { HasExited: false })
                     {
                         // 폰이 아직 부팅 중이면 한 번으로 놓치므로, 붙을 때까지 30초마다 다시 스캔한다.
                         nextScanAt = DateTime.UtcNow.AddSeconds(30);
@@ -1410,20 +1411,36 @@ public partial class MainWindow : Window
         foreach (var host in hosts)
         {
             _lifetime.Token.ThrowIfCancellationRequested();
-            try
+            // 절전 중인 폰은 ping 한 번을 놓치기 쉬워(2026-12-08 실측: 20회 중 4회 무응답) 세 번까지 묻고, 한 번이라도 답하면 스캔한다.
+            var alive = false;
+            for (var attempt = 0; attempt < 3 && !alive; attempt++)
             {
-                using var ping = new System.Net.NetworkInformation.Ping();
-                if ((await ping.SendPingAsync(host, 1500)).Status != System.Net.NetworkInformation.IPStatus.Success) continue;
+                try
+                {
+                    using var ping = new System.Net.NetworkInformation.Ping();
+                    alive = (await ping.SendPingAsync(host, 1000)).Status == System.Net.NetworkInformation.IPStatus.Success;
+                }
+                catch { }
             }
-            catch { continue; }
+            LogConnect($"폰 {host} ping {(alive ? "응답" : "무응답")}");
+            if (!alive) continue;
             if (await ConnectByPortScanAsync(host, 0)) return true;
         }
+        LogConnect("저장된 폰 IP 스캔으로 연결하지 못함");
         return false;
+    }
+
+    // 재부팅·외출 뒤 연결이 늦는 원인(첫 스캔 시각, ping, 스캔 시간, 열린 포트)을 다음에 읽을 수 있게 시각과 함께 남긴다.
+    private void LogConnect(string message)
+    {
+        try { File.AppendAllText(Path.Combine(_dataDirectory, "scrcpy-gui-connect.log"), $"{DateTime.Now:MM-dd HH:mm:ss.fff} {message}{Environment.NewLine}", Encoding.UTF8); }
+        catch { }
     }
 
     private async Task<bool> ConnectByPortScanAsync(string host, int pairingPort)
     {
         SetStatus($"폰이 자동 검색에 안 잡혀 {host}의 연결 포트를 찾습니다…");
+        var scanStarted = DateTime.UtcNow;
         var open = new System.Collections.Concurrent.ConcurrentBag<int>();
         await Parallel.ForEachAsync(Enumerable.Range(30000, 20001), new ParallelOptions { MaxDegreeOfParallelism = 200 }, async (port, _) =>
         {
@@ -1436,10 +1453,13 @@ public partial class MainWindow : Window
             }
             catch { }
         });
+        LogConnect($"{host} 포트 스캔 {(DateTime.UtcNow - scanStarted).TotalSeconds:0.0}초, 열린 포트: {(open.IsEmpty ? "없음" : string.Join(",", open.OrderBy(p => p)))}");
         foreach (var port in open.OrderBy(p => p))
         {
             var result = await RunAdbAsync(["connect", $"{host}:{port}"]);
-            if (result.Output.Contains("connected to", StringComparison.OrdinalIgnoreCase)) return true;
+            var connected = result.Output.Contains("connected to", StringComparison.OrdinalIgnoreCase);
+            LogConnect($"adb connect {host}:{port} → {(connected ? "성공" : "실패")}");
+            if (connected) return true;
         }
         return false;
     }
