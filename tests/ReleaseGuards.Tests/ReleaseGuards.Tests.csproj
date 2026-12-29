@@ -4,5 +4,6 @@
   <ItemGroup>
     <Compile Include="../../src/ScrcpyGui/MicTransmission.cs" Link="MicTransmission.cs" />
     <Compile Include="../../src/ScrcpyGui/PortScan.cs" Link="PortScan.cs" />
+    <Compile Include="../../src/ScrcpyGui/SettingsFile.cs" Link="SettingsFile.cs" />
   </ItemGroup>
 </Project>

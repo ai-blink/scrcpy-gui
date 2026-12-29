@@ -14,12 +14,39 @@ internal static partial class Program
         try
         {
             Microphone();
+            SettingsSurvive();
             await PortSearch();
             await OneSearchAtATime();
             Console.WriteLine($"PASS: {_assertions} assertions");
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+
+    private static void SettingsSurvive()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "settings-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, "scrcpy-gui-presets.json"); var now = new DateTime(2026, 12, 29, 1, 2, 3);
+        try
+        {
+            Check(SettingsFile.Load(path, now) is { MayWrite: true, Problem: null, Value.Count: 0 }, "missing file is a first run");
+            File.WriteAllText(path, "{\"내 프리셋\":{\"max-size\":\"1600\"}}");
+            Check(SettingsFile.Load(path, now) is { MayWrite: true, Problem: null } good && (string?)good.Value["내 프리셋"]!["max-size"] == "1600", "existing file is read unchanged");
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Check(SettingsFile.Load(path, now) is { MayWrite: false, Problem: not null, Value.Count: 0 }, "locked file must not be overwritten with defaults");
+            Check(Directory.GetFiles(folder).Length == 1 && File.ReadAllText(path).Contains("내 프리셋"), "locked file keeps its content");
+            using (var opened = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+                Check(SettingsFile.Load(path, now) is { MayWrite: true, Problem: null }, "file shared with another program is still readable");
+            foreach (var broken in new[] { "{\"내 프리셋\":{\"max-size\":", "", "[1]", "null", "{\"a\":1,\"a\":2}" })
+            {
+                File.WriteAllText(path, broken);
+                Check(SettingsFile.Load(path, now) is { MayWrite: true, Problem: not null, Value.Count: 0 }, "damaged file starts from defaults and says so");
+                Check(File.ReadAllText(path + ".damaged-20261229-010203") == broken, "damaged original is kept beside it");
+                Check(SettingsFile.Load(path, now) is { MayWrite: false }, "original that cannot be kept is never overwritten");
+                File.Delete(path + ".damaged-20261229-010203");
+            }
+        }
+        finally { Directory.Delete(folder, true); }
     }
 
     private static async Task PortSearch()

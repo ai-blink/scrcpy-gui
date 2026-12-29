@@ -35,6 +35,8 @@ public partial class MainWindow : Window
     private readonly bool _backgroundServices;
     private string _persistenceError = "";
     private string _persistenceErrorPath = "";
+    private readonly HashSet<string> _writeProtectedPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> _settingsProblems = [];
     private CancellationTokenSource? _connectionCancellation;
     private readonly ExclusiveRun _portScan = new();
     private DateTime _autoScanPausedUntil;
@@ -78,6 +80,8 @@ public partial class MainWindow : Window
         {
             UpdatePreview();
             if (_backgroundServices) _ = WatchMicSessionsAsync();
+            if (_backgroundServices && _settingsProblems.Count > 0)
+                MessageBox.Show(this, string.Join("\n\n", _settingsProblems), "설정 파일", MessageBoxButton.OK, MessageBoxImage.Warning);
             await LoadClientAudioSourcesAsync();
             if (!_backgroundServices) return;
             await _remoteControls.Refresh();
@@ -1607,14 +1611,23 @@ public partial class MainWindow : Window
         if (!e.Cancel) { _lifetime.Cancel(); _connectionCancellation?.Cancel(); _remoteControls.Dispose(); }
     }
 
-    private static JsonObject LoadObject(string path)
+    private JsonObject LoadObject(string path)
     {
-        try { return JsonNode.Parse(File.ReadAllText(path, Encoding.UTF8)) as JsonObject ?? new JsonObject(); }
-        catch { return new JsonObject(); }
+        var loaded = SettingsFile.Load(path, DateTime.Now);
+        if (!loaded.MayWrite) _writeProtectedPaths.Add(path);
+        if (loaded.Problem is not null) _settingsProblems.Add(loaded.Problem);
+        return loaded.Value;
     }
 
     private bool SaveObject(string path, JsonObject value)
     {
+        if (_writeProtectedPaths.Contains(path))
+        {
+            _persistenceErrorPath = path;
+            _persistenceError = $"저장하지 않음 · 시작할 때 {Path.GetFileName(path)}을(를) 읽지 못해 기존 파일을 지키고 있습니다. 앱을 다시 켜 보세요.";
+            SetStatus("");
+            return false;
+        }
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
