@@ -8,7 +8,7 @@ if not exist "%APP_EXE%" (
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0publish-wpf.ps1"
   if errorlevel 1 (
     echo.
-    echo The WPF application could not be built. Install the .NET 8 SDK and try again.
+    echo The WPF application could not be built. Install the .NET 10 SDK and try again.
     pause
     exit /b 1
   )

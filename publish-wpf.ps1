@@ -6,7 +6,7 @@ $project = Join-Path $PSScriptRoot 'src\ScrcpyGui\ScrcpyGui.csproj'
 $output = Join-Path $PSScriptRoot 'app'
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-    throw '.NET 8 SDK를 찾지 못했습니다. https://dotnet.microsoft.com/download/dotnet/8.0 에서 설치한 뒤 다시 실행하세요.'
+    throw '.NET 10 SDK를 찾지 못했습니다. https://dotnet.microsoft.com/download/dotnet/10.0 에서 설치한 뒤 다시 실행하세요.'
 }
 
 $apk = Join-Path $PSScriptRoot 'app\android\BlinkLink-0.5.0-debug.apk'
