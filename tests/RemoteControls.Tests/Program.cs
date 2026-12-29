@@ -40,7 +40,14 @@ internal static partial class Program
         }
         try
         {
-            Layouts(); FitLayouts(); Appearance(); Occlusion(); Persistence(); ScrollTiming(); Activation(); Options(); NativeLayout(); PointerMapping(); RelayCancellation(); UtilityDwell(); MainWindowRegression(args.Contains("--render")); WpfConstruction(args.Contains("--render"));
+            Layouts(); FitLayouts(); Appearance(); Occlusion(); Persistence(); ScrollTiming(); Activation(); Options(); NativeLayout(); PointerMapping(); RelayCancellation(); UtilityDwell();
+            if (args.Contains("--no-window"))
+            {
+                // 창·전역 마우스 훅·자식 프로세스를 쓰지 않는 검사만. 사용자가 쓰고 있는 PC에서도 돌릴 수 있다.
+                Console.WriteLine($"PASS: {_assertions} assertions without windows");
+                return 0;
+            }
+            MainWindowRegression(args.Contains("--render")); WpfConstruction(args.Contains("--render"));
             Console.WriteLine($"PASS: {_assertions} assertions · 18 layouts × 4 DPI scales, settings, activation, options, WPF construction");
             return 0;
         }
