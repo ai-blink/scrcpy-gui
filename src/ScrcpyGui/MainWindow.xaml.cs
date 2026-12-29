@@ -232,6 +232,7 @@ public partial class MainWindow : Window
                 }
                 form.Children.Add(row);
             }
+            if (group.Key == "설정") form.Children.Add(CreateNoticesButton());
 
             var card = new Border
             {

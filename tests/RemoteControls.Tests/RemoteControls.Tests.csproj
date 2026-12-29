@@ -19,6 +19,7 @@
     <Compile Include="../../src/ScrcpyGui/ScrcpyCommandLine.cs" Link="ScrcpyCommandLine.cs" />
     <Page Include="../../src/ScrcpyGui/MainWindow.xaml" Link="MainWindow.xaml" />
     <Resource Include="../../src/ScrcpyGui/app-icon.ico" Link="app-icon.ico" />
+    <EmbeddedResource Include="../../THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
   </ItemGroup>
   <Import Project="../../src/ScrcpyGui/BlinkLinkApk.targets" />
   <Target Name="CopyMainWindowSource" AfterTargets="Build">

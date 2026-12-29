@@ -47,6 +47,8 @@ internal static class Program
    try{await cancelled.PrepareAsync(Serial,apk,null,cancel.Token);throw new Exception("cancellation ignored");}catch(OperationCanceledException){}Check(!calls.Any(a=>a.Contains("grant")),"cancelled install does not proceed to grant");
    var bad=Path.GetTempFileName();try{int before=calls.Count;try{await sut.PrepareAsync(Serial,bad,null,CancellationToken.None);throw new Exception("wrong APK accepted");}catch(InvalidOperationException){}Check(calls.Count==before,"wrong APK hash rejected before device commands");}finally{File.Delete(bad);}
    var assembly=Assembly.LoadFrom(Path.GetFullPath("src/ScrcpyGui/bin/Release/net10.0-windows10.0.17763.0/win-x64/ScrcpyGui.dll"));using var embedded=assembly.GetManifestResourceStream("BlinkLink.apk");Check(embedded!=null&&Convert.ToHexString(SHA256.HashData(embedded)).Equals(BlinkLinkProvisioner.ApkSha256,StringComparison.OrdinalIgnoreCase),"WPF application embeds verified APK");
+   using var notices=assembly.GetManifestResourceStream("THIRD-PARTY-NOTICES.txt");var noticeText=notices==null?"":new StreamReader(notices).ReadToEnd();
+   Check(new[]{"Microsoft.NETCore.App.Runtime.win-x64","Microsoft.WindowsDesktop.App.Runtime.win-x64","Microsoft.Windows.SDK.NET.Ref","Microsoft.Toolkit.Uwp.Notifications"}.All(noticeText.Contains)&&noticeText.Contains("Permission is hereby granted"),"WPF application embeds third-party license texts");
    Console.WriteLine("PASS "+count+" setup assertions");return 0;
   }
   catch(Exception ex){Console.Error.WriteLine(ex);return 1;}

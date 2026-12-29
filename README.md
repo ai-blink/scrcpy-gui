@@ -339,8 +339,10 @@ Copyright © 2026 장익선(BlinkLabs). All rights reserved. 자세한 내용은
 
 ### 출처
 
+- PC 실행 파일에 들어 있는 .NET 런타임 등 외부 구성 요소의 라이선스 원문은 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)에 있습니다. 앱의 `설정` 탭에서도 볼 수 있습니다. .NET이나 패키지 버전을 바꾸면 `scripts/update-third-party-notices.ps1`로 다시 만듭니다.
 - scrcpy © Genymobile — [Apache-2.0](https://github.com/Genymobile/scrcpy/blob/master/LICENSE).
   이 저장소는 scrcpy를 **포함하지 않고 실행만** 합니다. scrcpy는 따로 받아야 합니다.
+  `scripts/pc-mic/patches/`의 패치는 scrcpy(및 PR #7004)를 고친 것이며 원본의 [라이선스와 출처](scripts/pc-mic/patches/README.md)를 함께 둡니다.
 
 ## v0.5.0 검증 범위
 
