@@ -18,9 +18,9 @@
     <Compile Include="../../src/ScrcpyGui/OptionDefinition.cs" Link="OptionDefinition.cs" />
     <Compile Include="../../src/ScrcpyGui/ScrcpyCommandLine.cs" Link="ScrcpyCommandLine.cs" />
     <Page Include="../../src/ScrcpyGui/MainWindow.xaml" Link="MainWindow.xaml" />
-    <EmbeddedResource Include="../../app/android/BlinkLink-0.5.0-debug.apk" LogicalName="BlinkLink.apk" />
     <Resource Include="../../src/ScrcpyGui/app-icon.ico" Link="app-icon.ico" />
   </ItemGroup>
+  <Import Project="../../src/ScrcpyGui/BlinkLinkApk.targets" />
   <Target Name="CopyMainWindowSource" AfterTargets="Build">
     <Copy SourceFiles="../../src/ScrcpyGui/MainWindow.xaml" DestinationFiles="$(TargetDir)MainWindow.source.xaml" />
   </Target>

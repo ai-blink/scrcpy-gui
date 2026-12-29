@@ -13,7 +13,8 @@ internal sealed class BlinkLinkProvisioner(Func<IReadOnlyList<string>, Cancellat
     internal const string Package = "kr.blinklabs.blinklink";
     internal const string Permission = "android.permission.WRITE_SECURE_SETTINGS";
     internal const string Version = "0.5.0";
-    internal const string ApkSha256 = "16a868d880db589ad0449b20d421fda7cb7623966660e1b86ce5ff706f568fbc";
+    // 빌드할 때 동봉한 APK에서 계산한다(BlinkLinkApk.targets). 배포할 파일이 검증한 것인지는 scripts/package-release.ps1이 따로 확인한다.
+    internal const string ApkSha256 = BlinkLinkApk.Sha256;
 
     internal async Task<BlinkSetupResult> PrepareAsync(string serial, string apk, IProgress<string>? progress, CancellationToken cancellation)
     {
@@ -30,6 +31,8 @@ internal sealed class BlinkLinkProvisioner(Func<IReadOnlyList<string>, Cancellat
             progress?.Report(stage);
             var reply = await adb(new[] { "-s", serial }.Concat(args).ToArray(), cancellation, timeout);
             cancellation.ThrowIfCancellationRequested();
+            if (reply.ExitCode != 0 && reply.Output.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE", StringComparison.Ordinal))
+                throw new InvalidOperationException("휴대폰에 다른 서명으로 만든 Blink Link가 있어 덮어 설치할 수 없습니다. 휴대폰의 Blink Link에서 매크로를 내보내 둔 뒤 앱을 지우고 다시 설치하세요. 지우면 매크로·등록한 Wi-Fi·권한이 사라집니다.");
             if (reply.ExitCode != 0) throw new InvalidOperationException(stage + " 실패 · " + reply.Output.Trim());
             return reply.Output.Trim();
         }

@@ -1,0 +1,27 @@
+<Project>
+  <!-- 동봉할 Blink Link APK. 저장소에는 넣지 않으므로(app/ 제외) 없으면 무엇을 할지 알려 주고 멈춘다.
+       설치 직전 검증에 쓰는 해시는 실제로 동봉한 파일에서 계산해 BlinkLinkApk.Sha256으로 만든다. -->
+  <PropertyGroup>
+    <BlinkLinkApk Condition="'$(BlinkLinkApk)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../app/android/BlinkLink-0.5.0-debug.apk'))</BlinkLinkApk>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(BlinkLinkApk)" LogicalName="BlinkLink.apk" Visible="false" />
+  </ItemGroup>
+  <Target Name="PrepareBlinkLinkApk" BeforeTargets="PrepareForBuild;MarkupCompilePass1;CoreCompile">
+    <Error Condition="!Exists('$(BlinkLinkApk)')" Code="BLINKLINK001"
+           Text="동봉할 Blink Link APK가 없습니다: $(BlinkLinkApk). 다음 중 하나를 하세요. (1) 공개 릴리스에서 BlinkLink-0.5.0-debug.apk를 받아 app/android/ 에 둡니다. (2) android/build.ps1에 서명 키를 지정해 만듭니다(android/README.md의 «빌드 및 검사»). (3) 다른 위치의 APK를 쓰려면 -p:BlinkLinkApk=경로 를 붙입니다." />
+    <GetFileHash Files="$(BlinkLinkApk)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="_BlinkLinkApkSha256" />
+    </GetFileHash>
+    <PropertyGroup>
+      <_BlinkLinkApkSource>$(IntermediateOutputPath)BlinkLinkApk.g.cs</_BlinkLinkApkSource>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_BlinkLinkApkSource)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="namespace ScrcpyGui%3B internal static class BlinkLinkApk { internal const string Sha256 = &quot;$(_BlinkLinkApkSha256)&quot;%3B }" />
+    <ItemGroup>
+      <Compile Remove="$(_BlinkLinkApkSource)" />
+      <Compile Include="$(_BlinkLinkApkSource)" />
+      <FileWrites Include="$(_BlinkLinkApkSource)" />
+    </ItemGroup>
+  </Target>
+</Project>

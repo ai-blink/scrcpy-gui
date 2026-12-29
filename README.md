@@ -76,7 +76,7 @@ scrcpy와 adb 자체는 포함하지 않습니다. [scrcpy 공식 Windows 배포
 ```
 
 `scrcpy-gui.bat`와 `scrcpy_run.bat`는 기존 바로가기 호환용입니다. 배포본이 없을 때만 위 WPF 앱을 빌드한 뒤
-`app\ScrcpyGui.exe`를 엽니다. PowerShell 7은 더 이상 실행 요구사항이 아닙니다. 소스에서 PC 앱을 빌드할 때는 동봉할 Android APK도 필요합니다. `publish-wpf.ps1`은 APK가 없으면 `android/build.ps1`을 먼저 실행하며 Java 17·Android platform 36·build-tools 36.0.0이 필요합니다. 릴리스 실행 파일을 받는 사용자에게는 빌드 도구가 필요하지 않습니다.
+`app\ScrcpyGui.exe`를 엽니다. PowerShell 7은 더 이상 실행 요구사항이 아닙니다. 소스에서 PC 앱을 빌드할 때는 동봉할 Android APK도 필요합니다. APK는 저장소에 없으므로 공개 릴리스의 `BlinkLink-0.5.0-debug.apk`를 `app/android/`에 두거나, 서명 키를 지정해 `android/build.ps1`로 만듭니다(Java 17·Android platform 36·build-tools 36.0.0 필요, [빌드 안내](android/README.md)). 없으면 빌드가 이 안내와 함께 멈춥니다. 릴리스 실행 파일을 받는 사용자에게는 빌드 도구가 필요하지 않습니다.
 
 `scrcpy.exe`와 `adb.exe`는 **자동으로 찾습니다.** 찾는 순서는 다음과 같습니다.
 
@@ -348,6 +348,6 @@ Blink Link PC 준비 로직23개 검사, 고정된 Hyper-V 게스트의 WPF UI8�
 
 매크로는 현재 시간·충전·Wi-Fi·화면·수동 조건과 순서 있는7가지 동작을 지원합니다. 변수·분기·반복·화면 자동 클릭 등 MacroDroid 전체 기능은 포함하지 않습니다. [매크로 안내](android/MACROS.md)와 [PC 준비 검사 기록](notes/BLINK-LINK-PC-SETUP.md)을 참고하세요.
 
-소스 빌드에서 공개 릴리스와 같은 APK를 동봉하려면 릴리스의 `BlinkLink-0.3.2-debug.apk`를 `app/android/`에 먼저 놓습니다. Android APK를 직접 다시 빌드했다면 PC 소스의 `BlinkLinkProvisioner.ApkSha256`도 새 산출물 해시에 맞춰 갱신해야 합니다.
+소스 빌드에서 공개 릴리스와 같은 APK를 동봉하려면 릴리스의 `BlinkLink-0.3.2-debug.apk`를 `app/android/`에 먼저 놓습니다.
 
-현재 로컬 개발본 PC0.5.1은 Android0.5.0을 동봉합니다. 이 개발본을 소스 빌드하려면 `android/build.ps1`로 APK를 만들고 PC의 APK 해시 상수를 그 산출물에 맞춰야 합니다. 위 공개0.3.2 APK 경로는 v0.5.0 태그 빌드에 해당합니다.
+현재 로컬 개발본 PC0.5.1은 Android0.5.0을 동봉합니다. 이 개발본을 소스 빌드하려면 `app/android/`에 0.5.0 APK를 두면 됩니다. 설치 검증 해시는 빌드할 때 동봉한 파일에서 계산합니다. 위 공개0.3.2 APK 경로는 v0.5.0 태그 빌드에 해당합니다.

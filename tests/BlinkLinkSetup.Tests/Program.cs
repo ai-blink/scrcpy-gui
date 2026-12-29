@@ -39,7 +39,7 @@ internal static class Program
    foreach(var serial in new[]{"","two devices","-d","bad\nserial"}){int before=calls.Count;try{await sut.PrepareAsync(serial,apk,null,CancellationToken.None);throw new Exception("bad target accepted");}catch(InvalidOperationException){}Check(calls.Count==before,"invalid target causes no commands");}
    await Failure("get-state",new(0,"offline"),"install",apk);
    await Failure("grant",new(1,"policy denied"),"start",apk);
-   await Failure("install",new(1,"INSTALL_FAILED_UPDATE_INCOMPATIBLE"),"grant",apk);
+   await Failure("install",new(1,"INSTALL_FAILED_UPDATE_INCOMPATIBLE"),"grant",apk,"다른 서명");
    await Failure("dumpsys",new(0,Granted.Replace("granted=true","granted=false")),"start",apk);
    var changes=0;calls.Clear();var switched=new BlinkLinkProvisioner((a,t,d)=>{calls.Add(a.ToArray());if(a.Contains("get-current-user"))return Task.FromResult(new BlinkAdbResult(0,++changes==1?"0":"10"));return Fake(a,t,d);});
    try{await switched.PrepareAsync(Serial,apk,null,CancellationToken.None);throw new Exception("user switch accepted");}catch(InvalidOperationException){}Check(!calls.Any(a=>a.Contains("grant")),"user switch aborts before grant");
@@ -51,10 +51,10 @@ internal static class Program
   }
   catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
  }
- static async Task Failure(string failing,BlinkAdbResult error,string forbidden,string apk)
+ static async Task Failure(string failing,BlinkAdbResult error,string forbidden,string apk,string expected="")
  {
   var calls=new List<string[]>();var sut=new BlinkLinkProvisioner((a,t,d)=>{calls.Add(a.ToArray());return Task.FromResult(a.Contains(failing)?error:a.Contains("get-state")?new BlinkAdbResult(0,"device"):a.Contains("get-current-user")?new(0,"0"):a.Contains("install")?new(0,"Success"):new(0,""));});
-  try{await sut.PrepareAsync(Serial,apk,null,CancellationToken.None);throw new Exception("failure ignored");}catch(InvalidOperationException){}Check(!calls.Any(a=>a.Contains(forbidden)),failing+" failure blocks "+forbidden);
+  try{await sut.PrepareAsync(Serial,apk,null,CancellationToken.None);throw new Exception("failure ignored");}catch(InvalidOperationException ex){Check(ex.Message.Contains(expected),failing+" failure is explained");}Check(!calls.Any(a=>a.Contains(forbidden)),failing+" failure blocks "+forbidden);
  }
  static async Task<BlinkAdbResult> Process(string adb,IEnumerable<string> args,CancellationToken token,TimeSpan timeout)
  {

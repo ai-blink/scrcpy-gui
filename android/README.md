@@ -48,10 +48,12 @@ Wi-Fi 이름이 확인되지 않거나 등록 이름과 다르면 자동으로 �
 - Android 설정 요청은 거절될 수 있다. 자동 켜기 요청은 성공 여부와 무관하게 **최근 5분에 최대 3회**, 요청 사이 최소 5초로 제한한다. 횟수는 서비스·앱 프로세스 재시작에도 유지하며 새 기기 부팅에서는 초기화한다. 대기 중에도 **지금 한 번 복구**는 사용자의 명시적 요청으로 실행할 수 있다.
 - PC 앱 자동 실행이나 scrcpy 프로세스 재시작은 이 Android 앱의 기능이 아니다. 현재 PC 앱의 연결 탐색 기능과 함께 사용한다.
 - MacroDroid 전체 기능·사용자 매크로 가져오기·유료 제한 변경은 구현하지 않았다. 필요한 Android API 동작을 독립적으로 구현했다.
-- APK는 개발용 키로 서명한 개인 시험 버전이다. 키는 Git 제외 `work\android-lab\blinklink-debug.jks`에 보존한다. 삭제하거나 바꾸면 기존 설치에 덮어쓸 수 없다.
+- 공개된 APK는 개발용 키로 서명한 개인 시험 버전이다. 키는 Git 제외 `work\android-lab\blinklink-debug.jks`에 보존한다. 키를 삭제하거나 바꾸면 기존 설치에 덮어쓸 수 없어, 매크로를 내보낸 뒤 앱을 지우고 다시 설치해야 한다(등록 Wi-Fi와 권한도 다시 설정).
 
 ## 빌드 및 검사
 
-Java 17, Android platform 36, build-tools 36.0.0으로 `android\build.ps1`을 실행한다. 기본 도구 경로는 `work\android-lab\jdk`, `work\android-lab\sdk`이며 `-JavaHome`, `-Sdk`로 지정할 수 있다. Gradle이나 외부 앱 라이브러리를 사용하지 않는다. `javac → D8 → aapt2 → zipalign → apksigner`로 APK를 생성하고 정책 검사 10건, 재시도 예산 검사 14건, APK 서명 검증을 실행한다. 매번 새 `android\build\run-<ID>`를 사용해 삭제된 클래스가 섞이지 않도록 한다. 외부 SDK를 지정한 새 체크아웃에서도 서명 키의 부모 폴더를 생성한다.
+Java 17, Android platform 36, build-tools 36.0.0으로 `android\build.ps1`을 실행한다. 기본 도구 경로는 `work\android-lab\jdk`, `work\android-lab\sdk`이며 `-JavaHome`, `-Sdk`로 지정할 수 있다. Gradle이나 외부 앱 라이브러리를 사용하지 않는다. `javac → D8 → aapt2 → zipalign → apksigner`로 APK를 생성하고 정책 검사 10건, 재시도 예산 검사 14건, APK 서명 검증을 실행한다. 매번 새 `android\build\run-<ID>`를 사용해 삭제된 클래스가 섞이지 않도록 한다. 압축 항목의 시각을 고정해 같은 소스와 도구에서는 같은 APK가 나온다.
+
+서명 키는 스크립트가 만들지 않는다. `-KeyStore`(또는 `BLINKLINK_KEYSTORE`)에 키 저장소 경로, `-KeyAlias`(또는 `BLINKLINK_KEY_ALIAS`)에 별칭을 지정하고, 비밀번호는 `BLINKLINK_KS_PASS`·`BLINKLINK_KEY_PASS` 환경 변수로만 넘긴다. 지정하지 않으면 설치할 수 없는 `BlinkLink-0.5.0-unsigned.apk`까지만 만든다. PC 앱은 빌드할 때 동봉한 APK의 해시를 직접 계산하므로 코드의 해시를 고칠 필요가 없다. 배포 묶음을 만들 때는 시험을 마친 APK의 해시를 `scripts/package-release.ps1 -ApkSha256`으로 넘긴다.
 
 최신 화면 변경은 [0.2.0 UI 검증 기록](UI-UX-2026-11-11.md), 동작 엔진 수정은 [0.1.1 리뷰 수정 기록](REVIEW-FIX-2026-11-11.md), 최초 분석은 [0.1.0 검증 기록](VALIDATION-2026-11-11.md)을 참조한다. SDK·가상 디스크·제3자 APK·디컴파일 자료는 Git에 넣지 않는다.
