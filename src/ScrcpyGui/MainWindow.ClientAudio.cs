@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -17,11 +18,12 @@ public partial class MainWindow
         FirstExisting(Path.Combine(_dataDirectory, "scrcpy-mic", "scrcpy.exe"))
         ?? FindMatchingFiles(@"C:\app", "scrcpy-mic*", "scrcpy.exe").FirstOrDefault();
 
-    private static bool UsesClientAudio(IEnumerable<string> arguments) =>
-        arguments.Any(argument => argument.StartsWith("--client-audio-source", StringComparison.Ordinal));
-
-    // 실행 중인 세션이 마이크를 보내고 있는지(실행할 때 정해진다). null = 세션 없음.
-    private bool? _sessionUsesMic;
+    // 이 앱이 띄운 세션의 마이크 상태(실행 인자로 바로 안다)와, 주기적으로 찾은 모든 scrcpy 프로세스의 상태.
+    // 창을 여러 개 띄우거나 앱을 껐다 켜도 앞서 뜬 세션이 계속 보낼 수 있어 마지막 세션 하나만 보면 안 된다.
+    // _foundMicSessions == null 은 아직(또는 끝내) 확인하지 못했다는 뜻이다.
+    private readonly Dictionary<int, MicSession> _ownMicSessions = [];
+    private IReadOnlyList<MicSession>? _foundMicSessions;
+    private long _micProbeGeneration;
     private string? _rememberedMic;
 
     private string MicDeviceMemoryPath => Path.Combine(_dataDirectory, "last-mic-device.txt");
@@ -71,19 +73,144 @@ public partial class MainWindow
         var on = device.Length > 0;
         if (on && device != _rememberedMic) { _rememberedMic = device; RememberMicDevice(device); }
         var name = device.StartsWith("audio=", StringComparison.Ordinal) ? device["audio=".Length..] : device;
-        var pending = _sessionUsesMic is bool running && running != on;
-        MicToggleText.Text = (on ? "마이크 켜짐" : "마이크 꺼짐") + (pending ? " · 다시 실행해야 적용" : "");
-        MicToggleDot.Fill = on ? Brushes.LimeGreen : Brushes.DimGray;
-        MicToggleButton.Background = on ? new SolidColorBrush(Color.FromRgb(0x1F, 0x4D, 0x33)) : (Brush)FindResource("Surface");
-        MicToggleButton.BorderBrush = on ? Brushes.LimeGreen : (Brush)FindResource("Line");
-        MicToggleText.Foreground = on ? Brushes.White : (Brush)FindResource("Muted");
+        var sessions = MicTransmission.Merge(_foundMicSessions, _ownMicSessions.Values);
+        var view = MicTransmission.Describe(on, sessions);
+        var action = on
+            ? $"누르면 다음 실행부터 PC 마이크({name})를 보내지 않습니다."
+            : "누르면 다음 실행부터 마지막에 쓴 PC 마이크를 폰으로 보냅니다.";
+        MicToggleButton.Visibility = MicTransmission.ShowButton(_micScrcpyPath is not null, on, sessions) ? Visibility.Visible : Visibility.Collapsed;
+        MicToggleText.Text = view.Text;
+        MicToggleDot.Fill = view.Tone switch { MicTone.Sending => Brushes.LimeGreen, MicTone.Warning => Brushes.Orange, _ => Brushes.DimGray };
+        MicToggleButton.Background = view.Tone switch
+        {
+            MicTone.Sending => new SolidColorBrush(Color.FromRgb(0x1F, 0x4D, 0x33)),
+            MicTone.Warning => new SolidColorBrush(Color.FromRgb(0x4D, 0x36, 0x12)),
+            _ => (Brush)FindResource("Surface"),
+        };
+        MicToggleButton.BorderBrush = view.Tone switch { MicTone.Sending => Brushes.LimeGreen, MicTone.Warning => Brushes.Orange, _ => (Brush)FindResource("Line") };
+        MicToggleText.Foreground = view.Tone == MicTone.Off ? (Brush)FindResource("Muted") : Brushes.White;
         MicToggleButton.IsEnabled = _micScrcpyPath is not null || on;
-        MicToggleButton.ToolTip = _micScrcpyPath is null && !on
-            ? "마이크 전달 기능이 든 수정판 scrcpy(C:\\app\\scrcpy-mic*)를 찾지 못했습니다."
-            : on
-                ? $"PC 마이크({name}) 소리를 폰 마이크로 보냅니다. 누르면 끕니다."
-                : "누르면 마지막에 쓴 PC 마이크를 폰 마이크로 보냅니다.";
-        if (pending) MicToggleButton.ToolTip += "\n지금 실행 중인 미러링에는 아직 적용되지 않았습니다. 새로 실행하면 적용됩니다.";
+        MicToggleButton.ToolTip = view.Detail + "\n" + action;
+        System.Windows.Automation.AutomationProperties.SetName(MicToggleButton, view.Text + ". " + action);
+        MicStopPanel.Visibility = view.ShowStop ? Visibility.Visible : Visibility.Collapsed;
+        MicStopText.Text = view.Detail;
+        MicStopButton.Content = view.StopText;
+    }
+
+    private void TrackOwnMicSession(Process process, bool usesMic)
+    {
+        _ownMicSessions[process.Id] = new(process.Id, StartedTicks(process), usesMic ? MicState.Sending : MicState.NotSending);
+        UpdateMicToggle();
+    }
+
+    private void MarkMicSessionUnknown(int pid)
+    {
+        if (!_ownMicSessions.TryGetValue(pid, out var session) || session.State != MicState.Sending) return;
+        _ownMicSessions[pid] = session with { State = MicState.Unknown };
+        UpdateMicToggle();
+    }
+
+    private void ForgetMicSession(int pid)
+    {
+        _ownMicSessions.Remove(pid);
+        _foundMicSessions = _foundMicSessions?.Where(session => session.Pid != pid).ToArray();
+        UpdateMicToggle();
+    }
+
+    private async Task WatchMicSessionsAsync()
+    {
+        while (!_lifetime.IsCancellationRequested)
+        {
+            await ProbeMicSessionsAsync();
+            try { await Task.Delay(2000, _lifetime.Token); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private async Task ProbeMicSessionsAsync()
+    {
+        var generation = ++_micProbeGeneration;
+        string?[] paths = [_scrcpyPath, _micScrcpyPath];
+        var names = paths.Where(path => path is not null).Select(path => Path.GetFileNameWithoutExtension(path)!)
+            .Append("scrcpy").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var found = await Task.Run(() => FindMicSessions(names));
+        if (generation != _micProbeGeneration || _lifetime.IsCancellationRequested) return;
+        _foundMicSessions = found;
+        UpdateMicToggle();
+    }
+
+    private static IReadOnlyList<MicSession>? FindMicSessions(string[] processNames)
+    {
+        try
+        {
+            var result = new List<MicSession>();
+            foreach (var process in processNames.SelectMany(Process.GetProcessesByName))
+            {
+                using (process)
+                {
+                    var state = MicTransmission.FromCommandLine(RemoteNative.ReadCommandLine(process.Id));
+                    if (state == MicState.Unknown && HasExited(process)) continue;
+                    result.Add(new(process.Id, StartedTicks(process), state));
+                }
+            }
+            return result;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { return null; }
+    }
+
+    private static bool HasExited(Process process)
+    {
+        try { return process.HasExited; }
+        catch (System.ComponentModel.Win32Exception) { return false; }
+        catch (InvalidOperationException) { return true; }
+    }
+
+    private static long StartedTicks(Process process)
+    {
+        try { return process.StartTime.ToUniversalTime().Ticks; }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { return 0; }
+    }
+
+    // 이미 떠 있는 scrcpy는 실행 중에 마이크만 끌 수 없으므로 그 미러링 창을 닫는다.
+    private async void MicStopButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var targets = MicTransmission.StopTargets(MicTransmission.Merge(_foundMicSessions, _ownMicSessions.Values));
+        if (targets.Count == 0) return;
+        MicStopButton.IsEnabled = false;
+        try
+        {
+            SetStatus("미러링 창을 닫고 있습니다…");
+            var closed = await Task.WhenAll(targets.Select(target => Task.Run(() => CloseSession(target))));
+            if (targets[0].State == MicState.Sending && CurrentMicDevice() is { Length: > 0 } device && _controls["client-audio-source"] is ComboBox combo)
+            {
+                RememberMicDevice(device);
+                combo.Text = DefaultChoice;
+                SaveCurrentValues();
+            }
+            await ProbeMicSessionsAsync();
+            SetStatus(closed.All(done => done)
+                ? "미러링 창을 닫아 마이크 전송을 끊었습니다. 마이크 없이 보려면 새 창 실행을 누르세요."
+                : "닫지 못한 미러링 창이 있습니다. 그 창을 직접 닫아야 마이크가 꺼집니다.");
+        }
+        finally { MicStopButton.IsEnabled = true; }
+    }
+
+    private static bool CloseSession(MicSession session)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(session.Pid);
+            // PID가 다른 프로그램에 다시 쓰였으면 원래 세션은 이미 끝난 것이다.
+            if (session.Started == 0) return false;
+            if (StartedTicks(process) != session.Started) return true;
+            process.CloseMainWindow();
+            if (process.WaitForExit(3000)) return true;
+            process.Kill();
+            return process.WaitForExit(2000);
+        }
+        catch (ArgumentException) { return true; }
+        catch (InvalidOperationException) { return true; }
+        catch (System.ComponentModel.Win32Exception) { return false; }
     }
 
     // 수정판 scrcpy에 PC 녹음 장치 목록을 물어 "audio=장치 이름" 항목으로 채운다.

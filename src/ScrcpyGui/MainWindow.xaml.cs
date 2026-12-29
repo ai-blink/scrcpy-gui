@@ -74,6 +74,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             UpdatePreview();
+            if (_backgroundServices) _ = WatchMicSessionsAsync();
             await LoadClientAudioSourcesAsync();
             if (!_backgroundServices) return;
             await _remoteControls.Refresh();
@@ -1082,7 +1083,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var useMicBuild = UsesClientAudio(arguments);
+        var useMicBuild = MicTransmission.UsesClientAudio(arguments);
         if (useMicBuild && _micScrcpyPath is null)
         {
             SetStatus("PC 마이크 → 폰은 수정판 scrcpy가 필요합니다. C:\\app\\scrcpy-mic 폴더를 확인하세요.");
@@ -1107,8 +1108,7 @@ public partial class MainWindow : Window
             foreach (var argument in arguments) start.ArgumentList.Add(argument);
             var process = Process.Start(start) ?? throw new InvalidOperationException("프로세스를 시작하지 못했습니다.");
             _sessionProcess = process;
-            _sessionUsesMic = useMicBuild;
-            UpdateMicToggle();
+            TrackOwnMicSession(process, useMicBuild);
             started = true;
             SessionStatusText.Text = "시작 중 · 미러링 창을 확인하고 있습니다…";
             SessionStatusText.Foreground = Brushes.LightSteelBlue;
@@ -1565,7 +1565,7 @@ public partial class MainWindow : Window
         new("소리", "audio-bit-rate", "소리 비트레이트", OptionKind.Text, "--audio-bit-rate={0}", Hint: "예: 128K"),
         new("소리", "audio-source", "소리 원본", OptionKind.Combo, "--audio-source={0}", DefaultChoice, Items: [DefaultChoice, "output", "playback", "mic", "voice-call-downlink"], Hint: "voice-call-downlink = 일반 전화 상대 목소리를 PC로 듣기(통화 중이 아니면 조용함, 폰 미디어 소리는 안 옴)"),
         new("소리", "audio-dup", "폰에서도 같이 재생", OptionKind.Check, "--audio-dup"),
-        new("소리", "client-audio-source", "PC 마이크 → 폰", OptionKind.EditableCombo, "--client-audio-source={0}", DefaultChoice, Items: [DefaultChoice], Hint: "고른 PC 녹음 장치 소리를 폰 마이크 대신 넣습니다. Android 13 이상, 수정판 scrcpy(C:\\app\\scrcpy-mic*)로 실행합니다."),
+        new("소리", "client-audio-source", "PC 마이크 → 폰", OptionKind.EditableCombo, "--client-audio-source={0}", DefaultChoice, Items: [DefaultChoice], Hint: "고른 PC 녹음 장치 소리를 폰 마이크 대신 넣습니다. 전화 앱의 음소거로는 꺼지지 않습니다. Android 13 이상, 수정판 scrcpy(C:\\app\\scrcpy-mic*)로 실행합니다."),
         new("녹화", "record", "녹화 파일", OptionKind.Text, "--record={0}", Hint: "예: C:\\rec\\phone.mp4"),
         new("녹화", "record-format", "녹화 형식", OptionKind.Combo, "--record-format={0}", DefaultChoice, Items: [DefaultChoice, "mp4", "mkv", "m4a", "mka", "opus", "aac", "flac", "wav"]),
         new("녹화", "time-limit", "자동 종료", OptionKind.Text, "--time-limit={0}", Hint: "초 단위. 예: 600"),

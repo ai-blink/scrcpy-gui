@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 창·마우스·휴대폰·adb 없이 도는 판단 함수 시험. -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/ScrcpyGui/MicTransmission.cs" Link="MicTransmission.cs" />
+  </ItemGroup>
+</Project>

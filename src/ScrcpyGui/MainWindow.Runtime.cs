@@ -9,10 +9,13 @@ public partial class MainWindow
     private async Task MonitorSessionAsync(Process process, bool backgroundOnly)
     {
         var lines = new Queue<string>(); var gate = new object();
+        var pid = process.Id;
+        var usesMic = _ownMicSessions.TryGetValue(pid, out var mic) && mic.State == MicState.Sending;
         DataReceivedEventHandler receive = (_, e) =>
         {
             if (string.IsNullOrWhiteSpace(e.Data)) return;
             lock (gate) { lines.Enqueue(e.Data); while (lines.Count > 10) lines.Dequeue(); }
+            if (usesMic && MicTransmission.ReportsMicFailure(e.Data)) Dispatcher.BeginInvoke(() => MarkMicSessionUnknown(pid));
         };
         process.ErrorDataReceived += receive; process.OutputDataReceived += receive;
         try
@@ -26,7 +29,7 @@ public partial class MainWindow
                     if (ReferenceEquals(_sessionProcess, process))
                     {
                         SessionStatusText.Text = (backgroundOnly ? "백그라운드 세션 실행 중" : "미러링 실행 중")
-                            + (_sessionUsesMic == true ? " · PC 마이크 → 폰 켜짐" : "") + " · 변경한 옵션은 다음 실행에 적용";
+                            + (usesMic ? " · PC 마이크 → 폰 켜짐" : "") + " · 변경한 옵션은 다음 실행에 적용";
                         SessionStatusText.Foreground = Brushes.LightGreen;
                         RunButton.Content = "새 창 실행"; RunButton.IsEnabled = true;
                         MarkDeviceUsed();
@@ -57,7 +60,8 @@ public partial class MainWindow
         finally
         {
             process.ErrorDataReceived -= receive; process.OutputDataReceived -= receive;
-            if (ReferenceEquals(_sessionProcess, process)) { _sessionProcess = null; _sessionUsesMic = null; UpdateMicToggle(); RunButton.IsEnabled = true; RunButton.Content = "새 창 실행"; }
+            if (!_lifetime.IsCancellationRequested) ForgetMicSession(pid);
+            if (ReferenceEquals(_sessionProcess, process)) { _sessionProcess = null; RunButton.IsEnabled = true; RunButton.Content = "새 창 실행"; }
             process.Dispose();
         }
     }
