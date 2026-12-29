@@ -67,20 +67,25 @@ public partial class MainWindow
     }
     private void CancelConnection_OnClick(object sender, RoutedEventArgs e)
     {
-        _connectionCancellation?.Cancel(); SetStatus("연결 작업을 취소하고 있습니다…");
+        var automatic = _connectionCancellation is null && !_pairing;
+        _connectionCancellation?.Cancel(); _portScan.Cancel();
+        if (automatic) _autoScanPausedUntil = DateTime.UtcNow.AddMinutes(10);
+        SetStatus(automatic ? "포트 자동 검색을 멈췄습니다(10분). 바로 찾으려면 기기 찾기를 누르세요." : "연결 작업을 취소하고 있습니다…");
     }
+    private void UpdateCancelButton() =>
+        CancelConnectionButton.Visibility = _connectionCancellation is not null || _portScan.IsRunning ? Visibility.Visible : Visibility.Collapsed;
     private bool BeginConnectionWork()
     {
         if (_connectionCancellation is not null) return false;
         _connectionCancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
-        CancelConnectionButton.Visibility = Visibility.Visible;
+        UpdateCancelButton();
         DiscoverButton.IsEnabled = RefreshButton.IsEnabled = false;
         return true;
     }
     private void EndConnectionWork()
     {
         _connectionCancellation?.Dispose(); _connectionCancellation = null;
-        CancelConnectionButton.Visibility = Visibility.Collapsed;
+        UpdateCancelButton();
         DiscoverButton.IsEnabled = RefreshButton.IsEnabled = true;
     }
 }

@@ -36,6 +36,9 @@ public partial class MainWindow : Window
     private string _persistenceError = "";
     private string _persistenceErrorPath = "";
     private CancellationTokenSource? _connectionCancellation;
+    private readonly ExclusiveRun _portScan = new();
+    private DateTime _autoScanPausedUntil;
+    private bool _pairing;
     private readonly CancellationTokenSource _lifetime = new();
     private Process? _sessionProcess;
     private string? _selectedPresetName;
@@ -95,17 +98,28 @@ public partial class MainWindow : Window
     private async Task WatchPhoneConnectionAsync()
     {
         var nextScanAt = DateTime.UtcNow;
+        var failures = 0;
         while (!_lifetime.IsCancellationRequested)
         {
             try
             {
                 await Task.Delay(5000, _lifetime.Token);
-                if (_refreshing || _connectionCancellation is not null || _sessionProcess is { HasExited: false }) continue;
+                if (_refreshing || _pairing || _connectionCancellation is not null || _sessionProcess is { HasExited: false }) continue;
                 var devices = await GetAdbDevicesAsync();
-                if (devices.Any(device => device.State == "device")) { nextScanAt = DateTime.UtcNow.AddSeconds(10); continue; }
+                if (_refreshing || _pairing || _connectionCancellation is not null) continue;
+                if (devices.Any(device => device.State == "device"))
+                {
+                    // 폰이 스스로 다시 붙은 경우에도 목록이 «오프라인»으로 남지 않게 한다.
+                    if (!_onlineDeviceIds.SetEquals(devices.Where(device => device.State == "device").Select(device => device.Id))) PopulateDevices(devices);
+                    failures = 0; nextScanAt = DateTime.UtcNow.AddSeconds(10);
+                    continue;
+                }
                 if (DateTime.UtcNow < nextScanAt) continue;
-                nextScanAt = DateTime.UtcNow.AddSeconds(30);
-                if (_refreshing || _connectionCancellation is not null || !await ConnectKnownPhonesByScanAsync()) continue;
+                failures++;
+                var connected = false;
+                try { connected = await ScanKnownPhonesInBackgroundAsync(); }
+                finally { nextScanAt = DateTime.UtcNow + PortScan.RetryDelay(failures); }
+                if (!connected) continue;
                 PopulateDevices(await GetAdbDevicesAsync());
                 if (_backgroundServices) await SyncPhonePreferencesAsync();
             }
@@ -531,7 +545,7 @@ public partial class MainWindow : Window
             }
 
             await RefreshDevicesAsync();
-            if (!HasOnlineDevice() && await ConnectKnownPhonesByScanAsync()) await RefreshDevicesAsync();
+            if (!HasOnlineDevice() && await ConnectKnownPhonesByScanAsync(true, _connectionCancellation!.Token)) await RefreshDevicesAsync();
             if (!HasOnlineDevice())
             {
                 SetStatus("폰을 찾지 못했습니다 — 폰에서 무선 디버깅을 켜고 같은 Wi-Fi인지 확인하세요.");
@@ -573,6 +587,7 @@ public partial class MainWindow : Window
         var restartAt = DateTime.UtcNow.AddSeconds(15);
         var restarted = false;
         var nextScanAt = DateTime.UtcNow.AddSeconds(3);
+        var failures = 0;
         LogConnect("시작 대기 시작 — 폰이 안 붙으면 3초 뒤 첫 포트 스캔");
         var countdown = true;
         while (!HasOnlineDevice())
@@ -589,9 +604,9 @@ public partial class MainWindow : Window
                     SetStatus("연결된 기기 없음 — 폰이 붙으면 자동으로 표시합니다(기기 찾기를 눌러도 됩니다).");
                 }
                 await Task.Delay(countdown ? 700 : 3000, _lifetime.Token);
-                if (_refreshing || _connectionCancellation is not null) { countdown = false; continue; }
+                if (_refreshing || _pairing || _connectionCancellation is not null) { countdown = false; continue; }
                 var devices = await GetAdbDevicesAsync();
-                if (_refreshing || _connectionCancellation is not null) { countdown = false; continue; }
+                if (_refreshing || _pairing || _connectionCancellation is not null) { countdown = false; continue; }
                 if (!devices.Any(device => device.State == "device"))
                 {
                     if (!restarted && DateTime.UtcNow >= restartAt && devices.Count == 0 && _sessionProcess is not { HasExited: false })
@@ -604,10 +619,11 @@ public partial class MainWindow : Window
                     }
                     else if (DateTime.UtcNow >= nextScanAt && _sessionProcess is not { HasExited: false })
                     {
-                        // 폰이 아직 부팅 중이면 한 번으로 놓치므로, 붙을 때까지 30초마다 다시 스캔한다.
-                        nextScanAt = DateTime.UtcNow.AddSeconds(30);
-                        await ConnectKnownPhonesByScanAsync();
-                        if (!HasOnlineDevice()) SetStatus("연결된 기기 없음 — 폰이 붙으면 자동으로 표시합니다(기기 찾기를 눌러도 됩니다).");
+                        // 폰이 아직 부팅 중이면 한 번으로 놓치므로 다시 스캔하되, 못 찾을 때마다 간격을 늘린다.
+                        failures++;
+                        try { await ScanKnownPhonesInBackgroundAsync(); }
+                        finally { nextScanAt = DateTime.UtcNow + PortScan.RetryDelay(failures); }
+                        if (!HasOnlineDevice() && DateTime.UtcNow >= _autoScanPausedUntil) SetStatus("연결된 기기 없음 — 폰이 붙으면 자동으로 표시합니다(기기 찾기를 눌러도 됩니다).");
                     }
                     continue;
                 }
@@ -675,6 +691,7 @@ public partial class MainWindow : Window
             var record = known[device.Id] as JsonObject ?? new JsonObject();
             record["model"] = device.Model;
             record["lastSeen"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+            if (HostOf(device.Id) is string host && CurrentNetworkFor(host) is string network) record["network"] = network;
             known[device.Id] = record;
             // 폰을 재부팅하면 무선 디버깅 포트가 바뀌어 같은 폰이 IP:포트 기록으로 계속 쌓인다(2026-12-08 사용자 화면).
             // 같은 IP의 오프라인 옛 포트 기록은 별명·설정을 새 기록으로 옮기고 지운다. 모델이 다르면 다른 폰이므로 건드리지 않는다.
@@ -894,6 +911,7 @@ public partial class MainWindow : Window
         panel.Children.Add(code);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 22, 0, 0) };
         var cancel = new Button { Content = "취소", IsCancel = true, Padding = new Thickness(14, 7, 14, 7) };
+        var finishing = false;
         using var pairCancellation = new CancellationTokenSource();
         cancel.Click += (_, _) => { pairCancellation.Cancel(); dialog.Close(); };
         dialog.Closed += (_, _) => pairCancellation.Cancel();
@@ -917,11 +935,26 @@ public partial class MainWindow : Window
             if (result.ExitCode == 0 && !Regex.IsMatch(result.Output, "cannot|failed|refused", RegexOptions.IgnoreCase))
             {
                 var pairedEndpoint = endpoint.Text.Trim();
+                finishing = true;
                 dialog.Close();
                 SetStatus("페어링했습니다 — 폰이 붙기를 기다립니다…");
                 var viaScan = false;
-                if (!await WaitForDeviceAsync(8)) viaScan = await ConnectByPortScanAsync(pairedEndpoint);
-                await RefreshDevicesAsync();
+                try
+                {
+                    if (!await WaitForDeviceAsync(8)) viaScan = await ConnectByPortScanAsync(pairedEndpoint);
+                    await RefreshDevicesAsync();
+                }
+                catch (OperationCanceledException)
+                {
+                    SetStatus("페어링은 됐고, 연결 포트 검색은 취소했습니다 — 기기 찾기를 누르면 다시 찾습니다.");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    SetStatus("페어링은 됐지만 기기 확인에 실패했습니다 · " + ex.Message);
+                    return;
+                }
+                finally { _pairing = false; }
                 MessageBox.Show(this, viaScan
                     ? "페어링했습니다. 폰이 자동 검색(mDNS)에 나타나지 않아 열린 포트를 찾아 직접 연결했습니다."
                     : "페어링했습니다. 목록에 기기가 보이면 실행을 누르세요.", "무선 페어링", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -937,7 +970,11 @@ public partial class MainWindow : Window
         actions.Children.Add(pair);
         panel.Children.Add(actions);
         dialog.Content = panel;
-        dialog.ShowDialog();
+        // 페어링하는 동안 자동 재연결이 adb 서버를 다시 띄우거나 포트 검색을 시작하지 않게 한다.
+        _pairing = true;
+        _portScan.Cancel();
+        try { dialog.ShowDialog(); }
+        finally { if (!finishing) _pairing = false; }
     }
 
     private async Task SyncPhonePreferencesAsync()
@@ -1393,28 +1430,76 @@ public partial class MainWindow : Window
     {
         var parts = pairedEndpoint.Split(':');
         if (parts.Length != 2 || !int.TryParse(parts[1], out var pairingPort)) return false;
-        return await ConnectByPortScanAsync(parts[0], pairingPort);
+        return await RunPortScanAsync(true, token => ConnectByPortScanAsync(parts[0], pairingPort, token), _lifetime.Token) == ScanResult.Connected;
+    }
+
+    // 검색은 한 번에 하나만 돈다. 도는 동안에는 자동 검색이라도 «검색 취소»를 보여 준다.
+    private async Task<ScanResult> RunPortScanAsync(bool userRequested, Func<CancellationToken, Task<ScanResult>> scan, CancellationToken cancellation)
+    {
+        try
+        {
+            return await _portScan.RunAsync(userRequested, ScanResult.NotFound, token => { UpdateCancelButton(); return scan(token); }, cancellation);
+        }
+        finally { UpdateCancelButton(); }
+    }
+
+    private async Task<bool> ScanKnownPhonesInBackgroundAsync()
+    {
+        if (DateTime.UtcNow < _autoScanPausedUntil) return false;
+        try { return await ConnectKnownPhonesByScanAsync(false, _lifetime.Token); }
+        catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested) { return false; }
+    }
+
+    private static string? HostOf(string deviceId)
+    {
+        var match = Regex.Match(deviceId, @"^(?<ip>\d{1,3}(?:\.\d{1,3}){3}):\d{1,5}$");
+        return match.Success ? match.Groups["ip"].Value : null;
+    }
+
+    // host와 직접 이어진 네트워크(Wi-Fi·유선)의 Windows 프로필 이름. 이어져 있지 않거나 확인하지 못하면 null.
+    private static string? CurrentNetworkFor(string host)
+    {
+        try
+        {
+            if (!IPAddress.TryParse(host, out var address)) return null;
+            var adapter = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+                .Where(item => item.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)
+                .FirstOrDefault(item => item.GetIPProperties().UnicastAddresses.Any(unicast =>
+                    unicast.Address.AddressFamily == AddressFamily.InterNetwork && PortScan.SameSubnet(unicast.Address, unicast.IPv4Mask, address)));
+            if (adapter is null || !Guid.TryParse(adapter.Id, out var adapterId)) return null;
+            return Windows.Networking.Connectivity.NetworkInformation.GetConnectionProfiles()
+                .FirstOrDefault(profile => profile.NetworkAdapter?.NetworkAdapterId == adapterId
+                    && profile.GetNetworkConnectivityLevel() != Windows.Networking.Connectivity.NetworkConnectivityLevel.None)?.ProfileName;
+        }
+        catch { return null; }
     }
 
     // 폰을 재부팅하면 무선 디버깅 포트가 바뀌는데 mDNS가 안 잡히면(2026-12-08 실측) 저장된 옛 포트도 거부된다.
     // 예전에 붙었던 폰 IP(config의 ip:port 기록)를 최근 순으로 살려 보고, 응답하는 IP만 포트 스캔한다.
-    private async Task<bool> ConnectKnownPhonesByScanAsync()
+    private async Task<bool> ConnectKnownPhonesByScanAsync(bool userRequested, CancellationToken cancellation) =>
+        await RunPortScanAsync(userRequested, token => ScanKnownPhonesAsync(userRequested, token), cancellation) != ScanResult.NotFound;
+
+    private async Task<ScanResult> ScanKnownPhonesAsync(bool userRequested, CancellationToken cancellation)
     {
         var known = _config["devices"] as JsonObject ?? new JsonObject();
         var hosts = known
-            .Select(pair => (Match: Regex.Match(pair.Key, @"^(?<ip>\d{1,3}(?:\.\d{1,3}){3}):\d{1,5}$"), Seen: ReadString((pair.Value as JsonObject)?["lastSeen"])))
-            .Where(item => item.Match.Success)
-            .OrderByDescending(item => item.Seen, StringComparer.Ordinal)
-            .Select(item => item.Match.Groups["ip"].Value)
+            .Select(pair => (Host: HostOf(pair.Key), Record: pair.Value as JsonObject))
+            .Where(item => item.Host is not null)
+            .OrderByDescending(item => ReadString(item.Record?["lastSeen"]), StringComparer.Ordinal)
+            .Where(item => PortScan.MayScan(userRequested, ReadString(item.Record?["network"]), userRequested ? null : CurrentNetworkFor(item.Host!)))
+            .Select(item => item.Host!)
             .Distinct(StringComparer.Ordinal)
-            .Take(3);
+            .Take(3)
+            .ToArray();
+        if (hosts.Length == 0) return ScanResult.NotFound;
         foreach (var host in hosts)
         {
-            _lifetime.Token.ThrowIfCancellationRequested();
+            cancellation.ThrowIfCancellationRequested();
             // 절전 중인 폰은 ping 한 번을 놓치기 쉬워(2026-12-08 실측: 20회 중 4회 무응답) 세 번까지 묻고, 한 번이라도 답하면 스캔한다.
             var alive = false;
             for (var attempt = 0; attempt < 3 && !alive; attempt++)
             {
+                cancellation.ThrowIfCancellationRequested();
                 try
                 {
                     using var ping = new System.Net.NetworkInformation.Ping();
@@ -1424,10 +1509,11 @@ public partial class MainWindow : Window
             }
             LogConnect($"폰 {host} ping {(alive ? "응답" : "무응답")}");
             if (!alive) continue;
-            if (await ConnectByPortScanAsync(host, 0)) return true;
+            var result = await ConnectByPortScanAsync(host, 0, cancellation);
+            if (result != ScanResult.NotFound) return result;
         }
         LogConnect("저장된 폰 IP 스캔으로 연결하지 못함");
-        return false;
+        return ScanResult.NotFound;
     }
 
     // 재부팅·외출 뒤 연결이 늦는 원인(첫 스캔 시각, ping, 스캔 시간, 열린 포트)을 다음에 읽을 수 있게 시각과 함께 남긴다.
@@ -1437,39 +1523,68 @@ public partial class MainWindow : Window
         catch { }
     }
 
-    private async Task<bool> ConnectByPortScanAsync(string host, int pairingPort)
+    private async Task<ScanResult> ConnectByPortScanAsync(string host, int pairingPort, CancellationToken cancellation)
     {
-        SetStatus($"폰이 자동 검색에 안 잡혀 {host}의 연결 포트를 찾습니다…");
-        var scanStarted = DateTime.UtcNow;
-        var open = new System.Collections.Concurrent.ConcurrentBag<int>();
-        await Parallel.ForEachAsync(Enumerable.Range(30000, 20001), new ParallelOptions { MaxDegreeOfParallelism = 200 }, async (port, _) =>
+        SetStatus($"폰이 자동 검색에 안 잡혀 {host}의 연결 포트를 찾습니다… (최대 40초, 검색 취소 가능)");
+        var before = (await GetAdbDevicesAsync()).Where(device => device.State == "device").Select(device => device.Id).ToHashSet(StringComparer.Ordinal);
+        async Task<bool> PhoneAppearedAsync()
         {
-            if (port == pairingPort) return;
+            try { return (await GetAdbDevicesAsync()).Any(device => device.State == "device" && !before.Contains(device.Id)); }
+            catch (InvalidOperationException) { cancellation.ThrowIfCancellationRequested(); return false; }
+        }
+
+        var scanStarted = DateTime.UtcNow;
+        var open = new List<int>();
+        var appeared = false;
+        using var search = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        // 검색하는 동안 폰이 mDNS로 스스로 붙으면 멈춘다. 그대로 adb connect까지 하면 같은 폰이 두 대로 잡힌다.
+        async Task WatchAsync()
+        {
             try
             {
-                using var client = new TcpClient();
-                await client.ConnectAsync(host, port).WaitAsync(TimeSpan.FromMilliseconds(400));
-                if (client.Connected) open.Add(port);
+                while (true)
+                {
+                    await Task.Delay(2000, search.Token);
+                    if (!await PhoneAppearedAsync()) continue;
+                    appeared = true; search.Cancel();
+                    return;
+                }
             }
-            catch { }
-        });
-        LogConnect($"{host} 포트 스캔 {(DateTime.UtcNow - scanStarted).TotalSeconds:0.0}초, 열린 포트: {(open.IsEmpty ? "없음" : string.Join(",", open.OrderBy(p => p)))}");
-        foreach (var port in open.OrderBy(p => p))
-        {
-            var result = await RunAdbAsync(["connect", $"{host}:{port}"]);
-            var connected = result.Output.Contains("connected to", StringComparison.OrdinalIgnoreCase);
-            LogConnect($"adb connect {host}:{port} → {(connected ? "성공" : "실패")}");
-            if (connected) return true;
+            catch (OperationCanceledException) { }
         }
-        return false;
+        var watch = WatchAsync();
+        try
+        {
+            var port = await PortScan.FindAsync(Enumerable.Range(30000, 20001).Where(port => port != pairingPort), 200,
+                (port, token) => TcpOpenAsync(host, port, TimeSpan.FromMilliseconds(400), token),
+                async (port, token) =>
+                {
+                    open.Add(port);
+                    if (await PhoneAppearedAsync()) { appeared = true; return true; }
+                    var result = await RunAdbAsync(["connect", $"{host}:{port}"], token);
+                    var connected = result.Output.Contains("connected to", StringComparison.OrdinalIgnoreCase);
+                    LogConnect($"adb connect {host}:{port} → {(connected ? "성공" : "실패")}");
+                    return connected;
+                }, search.Token);
+            return appeared ? ScanResult.AppearedByItself : port is null ? ScanResult.NotFound : ScanResult.Connected;
+        }
+        catch (OperationCanceledException) when (appeared && !cancellation.IsCancellationRequested) { return ScanResult.AppearedByItself; }
+        finally
+        {
+            search.Cancel();
+            await watch;
+            LogConnect($"{host} 포트 스캔 {(DateTime.UtcNow - scanStarted).TotalSeconds:0.0}초{(cancellation.IsCancellationRequested ? "(취소)" : appeared ? "(폰이 스스로 붙음)" : "")}, 열린 포트: {(open.Count == 0 ? "없음" : string.Join(",", open))}");
+        }
     }
 
-    private static async Task<bool> TcpOpenAsync(string host, int port)
+    private static async Task<bool> TcpOpenAsync(string host, int port, TimeSpan? timeout = null, CancellationToken cancellation = default)
     {
         try
         {
             using var client = new TcpClient();
-            await client.ConnectAsync(host, port).WaitAsync(TimeSpan.FromSeconds(1));
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            deadline.CancelAfter(timeout ?? TimeSpan.FromSeconds(1));
+            await client.ConnectAsync(host, port, deadline.Token);
             return client.Connected;
         }
         catch { return false; }
@@ -1577,6 +1692,7 @@ public partial class MainWindow : Window
         new("설정", "adbPath", "adb.exe 위치", OptionKind.Path, Hint: "scrcpy 폴더 안에 같이 있는 경우가 많습니다."),
     ];
 
+    private enum ScanResult { NotFound, Connected, AppearedByItself }
     private sealed record DeviceInfo(string Id, string State, string Model);
     private sealed record DeviceChoice(string? Id, string Label, bool IsOffline)
     {
