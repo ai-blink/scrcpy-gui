@@ -3,7 +3,7 @@ param(
 )
 
 # =============================================================
-#  scrcpy 설정 GUI  v0.1.7-beta   (Windows / PowerShell 7 + WPF)
+#  scrcpyUI  v0.1.7-beta   (Windows / PowerShell 7 + WPF)
 #  https://github.com/ai-blink/scrcpy-gui                MIT License
 #
 #  진입점 — lib/ 아래 모듈을 순서대로 불러온 뒤 창을 띄운다.
@@ -135,13 +135,13 @@ $BtnRun.Add_Click({
     if ($script:OfflineLabels.Contains([string]$CmbDevice.SelectedItem)) {
         [void][Windows.MessageBox]::Show(
             "고른 기기가 지금 연결돼 있지 않습니다.`n`n[기기 찾기] 를 눌러 연결한 뒤 실행하세요.",
-            'scrcpy 설정', 'OK', 'Warning')
+            'scrcpyUI', 'OK', 'Warning')
         return
     }
     if (-not $SCRCPY_EXE -or -not (Test-Path $SCRCPY_EXE)) {
         [void][Windows.MessageBox]::Show(
             "scrcpy.exe 를 찾을 수 없습니다.`n`n설정 탭에서 [공식 최신 버전 설치]를 누르거나, 이미 설치했다면 [찾아보기]로 scrcpy.exe를 선택하세요.",
-            'scrcpy 설정')
+            'scrcpyUI')
         return
     }
     $conflicts = @(Get-ScrcpyOptionConflicts)
@@ -164,7 +164,7 @@ $BtnRun.Add_Click({
         $LblStatus.Text = '실행했습니다. 창이 안 뜨면 폰의 무선 디버깅을 확인하세요.'
         Wait-Ui 2000
     } catch {
-        [void][Windows.MessageBox]::Show("실행 실패:`n$_", 'scrcpy 설정')
+        [void][Windows.MessageBox]::Show("실행 실패:`n$_", 'scrcpyUI')
     } finally {
         $BtnRun.IsEnabled = $true
     }

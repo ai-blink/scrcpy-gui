@@ -17,7 +17,7 @@ Add-Type -AssemblyName WindowsBase
 [xml]$xamlDoc = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="scrcpy" Height="814" Width="1000"
+        Title="scrcpyUI" Height="814" Width="1000"
         WindowStartupLocation="CenterScreen"
         Background="#1B1B1F" FontFamily="Segoe UI, 맑은 고딕" FontSize="13"
         TextOptions.TextFormattingMode="Display">

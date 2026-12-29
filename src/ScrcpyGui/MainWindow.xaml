@@ -1,7 +1,7 @@
 <Window x:Class="ScrcpyGui.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="scrcpy 설정" Icon="app-icon.ico" Height="857" Width="1080" MinHeight="520" MinWidth="640"
+        Title="scrcpyUI" Icon="app-icon.ico" Height="857" Width="1080" MinHeight="520" MinWidth="640"
         WindowStartupLocation="CenterScreen" Background="#0D0D0E" Foreground="#FCFCFC"
         FontFamily="Segoe UI, 맑은 고딕" FontSize="13">
   <Window.Resources>
@@ -217,7 +217,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal" Margin="4,0,0,22">
           <Border Width="24" Height="24" CornerRadius="7" Background="{StaticResource Text}" VerticalAlignment="Center"><TextBlock Text="S" Foreground="#0D0D0E" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
-          <StackPanel Margin="9,0,0,0"><TextBlock Text="scrcpy" FontSize="21" FontWeight="Bold" /><TextBlock Text="ANDROID CONTROL" Foreground="{StaticResource Faint}" FontSize="9" FontWeight="SemiBold" /></StackPanel>
+          <StackPanel Margin="9,0,0,0"><TextBlock Text="scrcpyUI" FontSize="21" FontWeight="Bold" /><TextBlock Text="ANDROID CONTROL" Foreground="{StaticResource Faint}" FontSize="9" FontWeight="SemiBold" /></StackPanel>
         </StackPanel>
         <Border Grid.Row="1" Background="#111112" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="9" Padding="10,9" Margin="0,0,0,14">
           <StackPanel><TextBlock Text="현재 선택" Foreground="{StaticResource Faint}" FontSize="10" FontWeight="SemiBold" /><TextBlock x:Name="SelectedDeviceText" Text="기기를 선택하세요" Foreground="{StaticResource Muted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" /></StackPanel>

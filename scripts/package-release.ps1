@@ -24,7 +24,7 @@ $desktop.Replace('android/manual.html','android/BlinkLink-guide.html')|Set-Conte
 $mobile=Get-Content -LiteralPath (Join-Path $root 'android\manual.html') -Raw
 $mobile.Replace('../app/android/BlinkLink-0.5.0-debug.apk','BlinkLink-0.5.0-debug.apk')|Set-Content -LiteralPath (Join-Path $stage 'android\BlinkLink-guide.html') -Encoding utf8
 @"
-scrcpy 설정 GUI v$Version / Blink Link Android 0.5.0
+scrcpyUI v$Version / Blink Link Android 0.5.0
 
 1. ZIP 전체를 새 폴더에 풉니다.
 2. ScrcpyGui.exe를 실행하고 설정 탭의 '공식 최신 버전 설치'를 누르면 공식 scrcpy와 adb가 설치됩니다. (직접 받았다면 설정에서 scrcpy.exe/adb.exe 위치를 지정)

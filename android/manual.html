@@ -28,17 +28,17 @@
 <section id="start"><h2>먼저 알아두기</h2>
 <p>Blink Link에는 두 가지 감시 기능이 있습니다. <strong>무선 연결 복구</strong>와 <strong>직접 만든 매크로의 조건 감시</strong>는 각각 시작하고 멈춥니다.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="두 감시 기능 비교"><table><thead><tr><th scope="col">기능</th><th scope="col">하는 일</th><th scope="col">시작 위치</th></tr></thead><tbody><tr><td>무선 연결 복구</td><td>등록한 Wi-Fi에서 꺼진 무선 디버깅을 다시 켭니다.</td><td>연결 → 자동 복구 시작</td></tr><tr><td>매크로 조건 감시</td><td>시간·충전·Wi-Fi·화면 상태에 따라 사용자가 만든 동작을 실행합니다.</td><td>내 매크로 열기 → 조건 감시 시작</td></tr></tbody></table></div>
-<div class="note"><p><strong>‘무선 디버깅 켜짐’은 PC 화면 연결 성공과 다릅니다.</strong><br>휴대폰에서 준비가 끝나면 PC의 scrcpy-gui에서 기기를 찾아 연결하세요.</p></div>
+<div class="note"><p><strong>‘무선 디버깅 켜짐’은 PC 화면 연결 성공과 다릅니다.</strong><br>휴대폰에서 준비가 끝나면 PC의 scrcpyUI에서 기기를 찾아 연결하세요.</p></div>
 <p>이 설명서는 S23 Ultra / One UI 8.5 / Android 16 사용을 목표로 작성했습니다. 현재 검증은 Android 16 가상 기기에서 수행했으며, 삼성 실물 기기의 설치·절전·네트워크 신뢰 유지와 실제 PC 연결은 별도 확인이 필요합니다.</p>
 </section>
 <section id="setup"><h2>설치와 최초 설정</h2>
 <ol>
-<li><strong>휴대폰과 PC를 한 번 페어링합니다.</strong><p>휴대폰 개발자 옵션 → 무선 디버깅 → <strong>페어링 코드로 기기 페어링</strong>을 열고, PC의 scrcpy-gui에서 페어링하세요. 두 기기는 통신할 수 있는 Wi-Fi에 연결돼 있어야 합니다.</p></li>
-<li><strong>PC의 scrcpy-gui에서 Blink Link 설정을 엽니다.</strong><p>상단의 <strong>Blink Link 설정</strong> 버튼을 누르고 대상 휴대폰을 목록에서 고릅니다. PC 실행 파일에 APK가 포함돼 있어 따로 찾지 않아도 됩니다. 기기가 안 보이면 먼저 페어링 또는 기기 찾기를 진행하세요.</p></li>
+<li><strong>휴대폰과 PC를 한 번 페어링합니다.</strong><p>휴대폰 개발자 옵션 → 무선 디버깅 → <strong>페어링 코드로 기기 페어링</strong>을 열고, PC의 scrcpyUI에서 페어링하세요. 두 기기는 통신할 수 있는 Wi-Fi에 연결돼 있어야 합니다.</p></li>
+<li><strong>PC의 scrcpyUI에서 Blink Link 설정을 엽니다.</strong><p>상단의 <strong>Blink Link 설정</strong> 버튼을 누르고 대상 휴대폰을 목록에서 고릅니다. PC 실행 파일에 APK가 포함돼 있어 따로 찾지 않아도 됩니다. 기기가 안 보이면 먼저 페어링 또는 기기 찾기를 진행하세요.</p></li>
 <li><strong>‘이 휴대폰에 설치 · 권한 설정’을 누릅니다.</strong><p>PC 앱이 선택한 기기에 Blink Link를 설치하고 필요한 최초 권한을 부여한 뒤 적용 결과를 확인합니다. 기존 앱 데이터는 유지합니다. 끝나면 휴대폰에서 Blink Link를 엽니다. <strong>주소나 ADB 명령을 직접 입력할 필요가 없습니다.</strong></p><p>진행 중 연결이 끊기면 실패 이유가 표시됩니다. 다시 연결하고 같은 버튼으로 재시도하세요. 취소하더라도 이미 설치한 앱이나 부여한 권한은 유지될 수 있습니다.</p></li>
 <li><strong>앱에서 Wi-Fi 확인 권한을 준비합니다.</strong><p>Blink Link → <strong>설정 → 권한 설정 방법</strong>을 펼치세요. 정확한 위치·알림 권한을 허용하고, 앱의 위치 권한을 <strong>항상 허용</strong>으로 설정합니다. Android의 위치 설정도 켭니다. Wi-Fi 이름을 확인하기 위한 조건이며 앱은 위치 좌표를 저장하거나 전송하지 않습니다.</p></li>
 <li><strong>사용할 Wi-Fi를 등록합니다.</strong><p>설정에서 <strong>Wi-Fi 고르기</strong>를 누르면 주변 Wi-Fi 목록이 실시간으로 나옵니다. 본인이 관리하는 네트워크를 눌러 체크하고 <strong>저장</strong>하세요. 여러 개를 등록할 수 있으며, 공유기의 2.4GHz·5GHz 이름이 다르면(목록에 ‘같은 공유기’로 표시) 둘 다 체크하세요. 체크를 풀고 저장하면 등록에서 빠집니다.</p></li>
-<li><strong>자동 복구를 시작하고 PC에서 연결합니다.</strong><p>연결 화면에서 <strong>자동 복구 시작 → 시작</strong>을 누릅니다. Android의 허용 창이 나오면 네트워크를 확인하세요. 사용할 수 있는 경우 <strong>이 네트워크에서 항상 허용</strong>을 선택합니다. 이후 PC scrcpy-gui에서 실제 화면 연결을 확인합니다.</p></li>
+<li><strong>자동 복구를 시작하고 PC에서 연결합니다.</strong><p>연결 화면에서 <strong>자동 복구 시작 → 시작</strong>을 누릅니다. Android의 허용 창이 나오면 네트워크를 확인하세요. 사용할 수 있는 경우 <strong>이 네트워크에서 항상 허용</strong>을 선택합니다. 이후 PC scrcpyUI에서 실제 화면 연결을 확인합니다.</p></li>
 </ol>
 <p>감시가 자주 중단되면 앱의 <strong>설정 → 앱 권한 · 배터리 설정</strong>에서 삼성 배터리 설정의 ‘제한 없음’을 확인할 수 있습니다. 제조사의 절전 동작까지 완전히 방지하는 것은 아닙니다.</p>
 <details><summary>개발자용 수동 설치 명령 (선택 사항)</summary><div><p>일반 사용자는 위의 PC 버튼으로 준비하면 됩니다. 아래는 개발 환경에서 직접 확인할 때만 사용합니다.</p><pre id="grant"><code>adb -s &lt;기기주소:포트&gt; shell pm grant kr.blinklabs.blinklink android.permission.WRITE_SECURE_SETTINGS</code></pre><button class="copy" type="button" data-copy="grant">권한 명령 복사</button><pre id="install"><code>.\android\install.ps1 -Serial '&lt;기기주소:포트&gt;' -GrantPermission</code></pre><button class="copy" type="button" data-copy="install">설치 명령 복사</button><p class="status" id="copy-status" role="status" aria-live="polite"></p></div></details>
@@ -86,14 +86,14 @@
 </section>
 <section id="notify"><h2>PC로 알림 받기</h2>
 <p>휴대폰 앱 알림을 Windows 11 알림 팝업으로 받고, 팝업을 누르면 그 앱이 <strong>PC의 별도 창</strong>으로 열립니다. 폰 본 화면은 그대로 둡니다.</p>
-<ol><li>PC scrcpy-gui 상단에서 <strong>휴대폰 알림 받기</strong>를 켭니다. PC가 adb로 Blink Link의 알림 접근과 ‘다른 앱 위에 표시’를 허용합니다.</li><li>휴대폰 알림이 오면 Windows 팝업에 앱 이름·제목·내용이 표시됩니다.</li><li>팝업을 누르면 그 앱이 새 창으로 열리고, 알림이 가리키는 화면(예: 해당 대화)으로 이동합니다. 창 크기·화질은 현재 PC 설정을 따릅니다.</li></ol>
+<ol><li>PC scrcpyUI 상단에서 <strong>휴대폰 알림 받기</strong>를 켭니다. PC가 adb로 Blink Link의 알림 접근과 ‘다른 앱 위에 표시’를 허용합니다.</li><li>휴대폰 알림이 오면 Windows 팝업에 앱 이름·제목·내용이 표시됩니다.</li><li>팝업을 누르면 그 앱이 새 창으로 열리고, 알림이 가리키는 화면(예: 해당 대화)으로 이동합니다. 창 크기·화질은 현재 PC 설정을 따릅니다.</li></ol>
 <p>PC에서 직접 허용하지 못한 경우 Blink Link → <strong>설정 → 추가 설정 → 알림 접근 설정 열기</strong>에서 Blink Link를 켜세요.</p>
 <div class="note"><p><strong>보내지 않는 알림</strong><br>진행 중 알림(음악·내비 등), 지울 수 없는 알림, 묶음 요약, 조용한 알림, 방해 금지에 걸린 알림, 내용이 같은 재게시는 보내지 않습니다. 알림 내용은 PC와 연결된 adb로만 전달하며 휴대폰의 다른 앱은 읽을 수 없습니다.</p></div>
 <p>알림의 해당 화면을 열 수 없으면(이미 지운 알림, 열 화면이 없는 알림 등) 앱 첫 화면으로 열고 PC 상태 줄에 이유를 표시합니다. Windows ‘휴대폰과 연결’을 함께 쓰면 같은 알림이 두 번 뜰 수 있습니다.</p>
 </section>
 <section id="help"><h2>문제 해결</h2>
 <details><summary>Wi-Fi 이름을 확인할 수 없어요</summary><div><p>휴대폰 Wi-Fi 연결, 정확한 위치 권한, ‘항상 허용’, Android 위치 켜짐을 확인하세요. 앱의 설정 화면에서 권한 안내를 펼칠 수 있습니다. Wi-Fi 이름을 확인할 수 없으면 자동 연결 복구나 이름 조건이 맞지 않을 수 있습니다.</p></div></details>
-<details><summary>자동 복구를 켰는데 PC 화면이 연결되지 않아요</summary><div><p>앱은 무선 디버깅을 켜도록 요청합니다. Android 허용 창과 잠금 해제 여부를 확인하고, PC scrcpy-gui에서 기기를 다시 찾으세요. 주소·포트가 바뀌거나 페어링이 유지되지 않는 상황은 PC 쪽에서도 확인해야 합니다.</p></div></details>
+<details><summary>자동 복구를 켰는데 PC 화면이 연결되지 않아요</summary><div><p>앱은 무선 디버깅을 켜도록 요청합니다. Android 허용 창과 잠금 해제 여부를 확인하고, PC scrcpyUI에서 기기를 다시 찾으세요. 주소·포트가 바뀌거나 페어링이 유지되지 않는 상황은 PC 쪽에서도 확인해야 합니다.</p></div></details>
 <details><summary>매크로가 자동으로 실행되지 않아요</summary><div><p>개별 ‘자동 실행 허용’과 전체 ‘조건 감시 시작’을 모두 확인하세요. 충전·Wi-Fi 추가 조건은 모두 맞아야 합니다. 감시를 시작할 때 이미 연결된 Wi-Fi·충전 상태는 새 이벤트로 처리하지 않습니다. 실행 기록에서 조건 불일치나 실패를 확인하세요.</p></div></details>
 <details><summary>수동 실행도 안 되거나 중간에 멈춰요</summary><div><p>수동 실행도 추가 조건을 확인합니다. 매크로 실행 기록을 열고 실패한 이유를 확인하세요. 알림 권한·알림 채널, TTS 엔진, 앱 패키지 이름, 진동 장치, 디버깅 권한 등을 점검합니다. 실패 뒤의 동작은 실행하지 않습니다.</p></div></details>
 <details><summary>‘앱 열기’가 알림만 보여요</summary><div><p>정상 동작입니다. Android의 백그라운드 화면 실행 제한에 맞춰 알림을 제공합니다. 알림을 직접 눌러 앱을 여세요. 실행할 앱이 설치돼 있고 앱 선택 목록에서 다시 골라 보세요.</p></div></details>

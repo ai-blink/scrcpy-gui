@@ -130,9 +130,9 @@ public final class MainActivity extends Activity {
         text(content,"PC와 한 번 페어링하고 연결 복구 권한을 부여합니다.",16,false,colors.muted);
         gap(content,12);helpToggle=button(content,"PC 설정 방법",false,false,()->{pcHelpExpanded=!pcHelpExpanded;syncHelp();});
         pcHelp=vertical();gap(pcHelp,12);
-        text(pcHelp,"휴대폰의 개발자 옵션 → 무선 디버깅 → 페어링 코드로 기기 페어링을 열고, PC의 scrcpy-gui에서 페어링하세요.",16,false,colors.muted);
+        text(pcHelp,"휴대폰의 개발자 옵션 → 무선 디버깅 → 페어링 코드로 기기 페어링을 열고, PC의 scrcpyUI에서 페어링하세요.",16,false,colors.muted);
         gap(pcHelp,12);button(pcHelp,"개발자 옵션 · 페어링 열기",false,false,()->open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
-        gap(pcHelp,12);text(pcHelp,"PC의 scrcpy-gui 상단에서 'Blink Link 설정'을 누르세요. 휴대폰을 고르고 '이 휴대폰에 설치 · 권한 설정'을 누르면 설치와 최초 권한 설정을 함께 처리합니다.",16,false,colors.ink);
+        gap(pcHelp,12);text(pcHelp,"PC의 scrcpyUI 상단에서 'Blink Link 설정'을 누르세요. 휴대폰을 고르고 '이 휴대폰에 설치 · 권한 설정'을 누르면 설치와 최초 권한 설정을 함께 처리합니다.",16,false,colors.ink);
         gap(pcHelp,12);text(pcHelp,"주소나 ADB 명령을 입력할 필요가 없습니다. PC에 '설치와 최초 권한 설정을 확인했습니다'가 표시되면 이 화면에서 준비됨 상태를 확인하세요.",16,false,colors.muted);
         gap(pcHelp,12);text(pcHelp,"Android 허용 창에서 본인의 Wi-Fi를 확인하세요. 이후에도 시스템 허용이나 잠금 해제가 필요할 수 있습니다.",14,false,colors.muted);
         content.addView(pcHelp);syncHelp();
@@ -140,7 +140,7 @@ public final class MainActivity extends Activity {
         sectionBreak();text(content,"추가 설정",20,true,colors.ink);gap(content,8);
         text(content,"감시가 자주 중단되면 삼성 앱 배터리 설정의 '제한 없음'을 확인하세요.",16,false,colors.muted);
         gap(content,12);button(content,"앱 권한 · 배터리 설정",false,false,this::openAppSettings);
-        gap(content,16);text(content,"PC의 scrcpy-gui에서 '휴대폰 알림 받기'를 켜면 이 휴대폰의 알림을 윈도우 알림으로 보여줍니다. 직접 켜려면 알림 접근에서 Blink Link를 허용하세요.",16,false,colors.muted);
+        gap(content,16);text(content,"PC의 scrcpyUI에서 '휴대폰 알림 받기'를 켜면 이 휴대폰의 알림을 윈도우 알림으로 보여줍니다. 직접 켜려면 알림 접근에서 Blink Link를 허용하세요.",16,false,colors.muted);
         gap(content,12);button(content,"알림 접근 설정 열기",false,false,()->open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         gap(content,16);button(content,"디버깅 끄고 복구 정지",false,true,()->new AlertDialog.Builder(this).setTitle("PC 연결을 종료할까요?").setMessage("무선 디버깅과 자동 복구를 끕니다. 연결 중인 PC 화면이 끊길 수 있습니다.").setPositiveButton("끄기",(d,w)->{LinkState.pause(this);LinkState.setAdb(this,false);say("자동 복구를 멈추고 디버깅 끄기를 요청했어요.");update();}).setNegativeButton("취소",null).show());
     }

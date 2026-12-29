@@ -1,4 +1,4 @@
-# scrcpy 설정 GUI
+# scrcpyUI
 
 Windows에서 **안드로이드 폰을 PC 화면으로 조작**할 때 쓰는 [scrcpy](https://github.com/Genymobile/scrcpy)의 독립 WPF 설정 앱입니다.
 scrcpy는 옵션이 100개가 넘는데 전부 명령줄로 넣어야 해서, 그걸 화면에서 고르게 만든 것입니다.
@@ -7,7 +7,7 @@ scrcpy 자체를 대체하지 않습니다. **실행 옵션·연결 상태를 �
 
 > 최신 릴리스: [**v0.5.4**](https://github.com/ai-blink/scrcpy-gui/releases/tag/v0.5.4) · 2026-12-08 · Blink Link Android **0.5.0** 동봉. 변경 이력은 [CHANGELOG.md](CHANGELOG.md)를 참고하세요.
 
-![scrcpy 설정 GUI — 일반 옵션과 접힌 명령어 영역](assets/scrcpy-gui-ui-refresh.png)
+![scrcpyUI — 일반 옵션과 접힌 명령어 영역](assets/scrcpy-gui-ui-refresh.png)
 
 왼쪽에서 범주를 고르고, 하단의 **명령어 · 직접 인자**를 펼쳐 실행될 명령을 확인합니다.
 위 이미지는 실제 기기 정보 없이 생성한 WPF 테스트 렌더링입니다.
@@ -39,7 +39,7 @@ scrcpy와 adb 자체는 포함하지 않습니다. [scrcpy 공식 Windows 배포
 - 프리셋·직접 인자·명령어·실행 버튼은 좌측 사이드바까지 이어지는 창 전체 폭 하단 도크에 있습니다.
 - **직접 인자 추가**는 별도 모달에서 입력합니다. 값은 프리셋과 마지막 사용 설정에 함께 저장됩니다.
 - 명령어 미리보기는 하단 **고급 · 자세히 보기**를 펼쳐야 보이며 최대 2줄로 표시합니다. 직접 인자 편집과 명령어 복사도 그 안에 있습니다. 프리셋 바와 **새 창 실행** 버튼은 조작판 화면에서도 유지됩니다.
-- 창 제목 표시줄과 배포 실행 파일에는 scrcpy 설정 앱 아이콘이 표시됩니다.
+- 창 제목 표시줄과 배포 실행 파일에는 scrcpyUI 아이콘이 표시됩니다.
 
 ### 실행·설정 상태와 접근성
 
@@ -100,7 +100,7 @@ USB 케이블 없이 쓰려면 최초 1회 페어링이 필요합니다. **이 �
 4. 목록에 기기가 보이면 **실행**을 누릅니다. 페어링 코드는 앱에 저장하지 않습니다.
 
 ![Wi-Fi 페어링 코드 팝업 — 6자리 코드는 가리고 사설 IP:포트는 그대로 표시](assets/wireless-pairing-code-popup-redacted.png)
-![scrcpy 설정 GUI 상단바 — 무선 페어링 버튼 위치](assets/scrcpy-gui-wireless-pairing-button.png)
+![scrcpyUI 상단바 — 무선 페어링 버튼 위치](assets/scrcpy-gui-wireless-pairing-button.png)
 
 scrcpy 공식 ZIP은 `설정` 탭의 **공식 최신 버전 설치**로 받거나, 직접 설치한 뒤 `scrcpy.exe` 또는 `adb.exe`를 지정할 수 있습니다.
 무선 디버깅 연결에는 별도 USB 연결이 필요하지 않습니다.

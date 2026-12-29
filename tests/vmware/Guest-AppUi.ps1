@@ -119,7 +119,7 @@ try{
      $preview=Find-Control $p.Id 'CommandPreviewBox';$command=Read-Value $preview
      Record $case.name 'click_advanced_command' ($command -match '--max-fps[= ]45') @{commandContainsExpectedFps=($command -match '--max-fps[= ]45')}
      Enter-Text $edit $old
-     $w=Find-Control $p.Id '' 'scrcpy 설정' 'Window';$title=Find-Control $p.Id 'TitleBar';$r=$title.Current.BoundingRectangle
+     $w=Find-Control $p.Id '' 'scrcpyUI' 'Window';$title=Find-Control $p.Id 'TitleBar';$r=$title.Current.BoundingRectangle
      Drag-Window $p.Id $w ($r.X+180) ($r.Y+10) $case.name
     }elseif($case.name -eq 'key-demo-osk'){
      $receiver=New-Object Windows.Forms.Form;$receiver.Text='BCU app input receiver';$receiver.StartPosition='Manual';$receiver.SetBounds(100,600,720,160)
